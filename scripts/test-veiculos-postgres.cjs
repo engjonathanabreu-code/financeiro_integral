@@ -12,7 +12,7 @@ async function blocked(observer,waiter,blocker,label){
  for(let i=0;i<40;i++){
   const r=(await observer.query('select pid,wait_event_type,wait_event,pg_blocking_pids(pid) blockers from pg_stat_activity where pid=$1',[waiter])).rows[0];
   if(r?.wait_event_type==='Lock'&&r.blockers.includes(blocker)){waits.push({label,...r});return}
-  await new Promise(resolve=>setTimeout(resolve,25));
+  await new Promise(resolve=>{setTimeout(resolve,25)});
  }
  throw Error(`Não foi comprovado bloqueio entre sessões: ${label}`);
 }

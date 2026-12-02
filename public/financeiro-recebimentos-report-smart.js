@@ -173,6 +173,7 @@ async function parseSpreadsheetFile(file,bytes){
   }
   return parseCsvText(text);
  }
+ await window.IntegralLazy?.ensure('xlsx');
  if(!window.XLSX)throw new Error('Leitor de planilha não carregou. Atualize a página e tente novamente.');
  const wb=XLSX.read(bytes,{type:'array',raw:true,dense:true,sheetRows:MAX_REPORT_LINES+2});
  const sheet=wb.Sheets[wb.SheetNames[0]];

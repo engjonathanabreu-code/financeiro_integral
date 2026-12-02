@@ -2,6 +2,7 @@ const { reserveAIQuota } = require('../lib/ai-quota');
 const { providerData, parseOutput, invalidResponse, sendError, noKey } = require('../lib/ai-provider');
 const {requireProfile,requestERP}=require('../lib/auth');
 const {metrics}=require('../public/financeiro-veiculos-metrics');
+const { withRequest } = require('../lib/request-context');
 const MAX_IMAGE=3*1024*1024;
 function validateImage(image){
  if(typeof image!=='string'||image.length>5600000||!/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(image))throw Error('Foto JPG, PNG ou WebP de até 3 MB para IA obrigatória.');
@@ -10,7 +11,7 @@ function validateImage(image){
  if(bytes.length<12||bytes.length>MAX_IMAGE||!valid)throw Error('Conteúdo da foto inválido.');
  return image;
 }
-module.exports=async function(req,res){
+module.exports=withRequest(async function(req,res){
  if(req.method!=='POST')return res.status(405).json({ok:false,error:'METHOD_NOT_ALLOWED'});
  const analysis=req.body?.mode==='analysis';
  if(!await requireProfile(req,res,analysis?'admin':'ativo'))return;
@@ -44,5 +45,5 @@ module.exports=async function(req,res){
   if(analysis&&!['observations','gaps','questions'].every(k=>Array.isArray(result[k])&&result[k].every(v=>typeof v==='string')))throw invalidResponse();
   return res.status(200).json({ok:true,reviewRequired:true,...result});
  }catch(error){return sendError(res,error)}
-};
+}, 'ai-vehicle');
 module.exports.validateImage=validateImage;

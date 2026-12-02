@@ -34,6 +34,7 @@ function uniqueName(name,used){
 async function downloadMonthZip(button){
   const d=getDb(),month=currentMonth(),docs=(d?.docs||[]).filter(x=>monthOf(x.date)===month);
   if(!docs.length){alert('Não há documentos fiscais no mês selecionado.');return}
+  try{await window.IntegralLazy?.ensure('zip')}catch(error){alert(error.message);return}
   if(typeof JSZip==='undefined'){alert('Não foi possível carregar o gerador de ZIP. Atualize a página e tente novamente.');return}
   const old=button.textContent;button.disabled=true;button.textContent='Preparando ZIP...';
   try{

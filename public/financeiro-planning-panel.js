@@ -374,7 +374,8 @@
     modal.showModal();
   }
 
-  function exportRows(data,format,scenario){
+  async function exportRows(data,format,scenario){
+    if(format==='xlsx'||format==='pdf')await window.IntegralLazy?.ensure(format);
     const rows=sortRows(scenario?data:visiblePhase(data));
     if(!rows.length)throw Error('Selecione lançamentos para exportar.');
     const metadata=[['Planejamento financeiro'],['Gerado em',new Date().toLocaleString('pt-BR')],...filterInfo().map(row=>scenario&&row[0]==='Data'?['Data','Vencimento simulado']:row),
@@ -505,7 +506,7 @@
     };
     const details=q('details',filterForm);
     details.ontoggle=()=>{state.expanded=details.open;};
-    function buttonHandler(event){
+    async function buttonHandler(event){
       const button=event.target.closest('button');
       if(!button||!host.contains(button)||!admin()||actorId()!==state.actor)return;
       const action=button.dataset;
@@ -543,11 +544,11 @@
       else if(action.ppSimExport){
         const scenario=[...presets,...state.scenarios].find(item=>!item.archived&&item.id===state.activeScenario)||presets[0];
         const input=engine.selectRows(data.rows,{...criteria,dateBasis:'due'},true);
-        try{exportRows(scenarioProjection(input,scenario),action.ppSimExport,scenario);}
+        try{await exportRows(scenarioProjection(input,scenario),action.ppSimExport,scenario);}
         catch(error){state.notice=error.message;renderBody();}
         return;
       }else if(action.ppExport){
-        try{exportRows(rows,action.ppExport);}
+        try{await exportRows(rows,action.ppExport);}
         catch(error){state.notice=error.message;renderBody();}
         return;
       }else return;

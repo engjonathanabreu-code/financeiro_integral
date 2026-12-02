@@ -3,6 +3,7 @@
 async function gerar(r,{carne=false}={}){
  const C=root.AilosCNAB,c=r.config,hom=c.ambiente==='homologacao';
  C.config(c);if(!hom&&r.boletos.some(b=>r.estados?.[b.id]!=='Registrado'))throw Error('O PDF de cobrança só é liberado após retorno de registro aceito pelo banco. Selecione uma remessa com todos os boletos registrados.');
+ await root.IntegralLazy?.ensure('pdf');
  const doc=new root.jspdf.jsPDF({unit:'mm',format:'a4'});
  const response=await fetch('ailos-logo.png?v=20261001');if(!response.ok)throw Error('Não foi possível carregar a marca Ailos.');const blob=await response.blob();const logo=await new Promise((resolve,reject)=>{const f=new FileReader();f.onload=()=>resolve(f.result);f.onerror=reject;f.readAsDataURL(blob);});
  // Marca fornecida pela cooperativa em 01/10/2026; preservar a proporcao original.

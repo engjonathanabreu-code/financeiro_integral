@@ -33,6 +33,7 @@ function insights(b){
 function kpis(b){const f=b.observado?.fluxo_caixa||{},r=b.observado?.recebimentos||{},d=b.dre||{};return [['Entradas',brl(f.entradas)],['Saídas',brl(f.saidas)],['Resultado de caixa',brl(f.resultado)],['Margem líquida (DRE)',pct(d.margens?.liquida_pct)],['Boletos liquidados',brl(r.liquidado_por_data_pagamento)],['Em atraso',brl(r.saldo_em_atraso)]]}
 
 async function build({base,relatorio=null,analise=null,usuario=''}){
+ await window.IntegralLazy?.ensure('pdf');
  const J=window.jspdf?.jsPDF;if(!J)throw Error('Biblioteca de PDF não carregada. Recarregue a página.');
  const doc=new J({unit:'mm',format:'a4'}),W=210,H=297,M=16,CW=W-2*M,img=await logo();
  const per=base.periodo||{},periodo=`${dateBR(per.start)} a ${dateBR(per.end)}`;

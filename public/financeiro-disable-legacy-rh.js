@@ -27,6 +27,7 @@ async function renderCanonicalRH(){
   }
   let tries=0;
   const timer=setInterval(()=>{
+    if(currentView()!=='hr'){clearInterval(timer);pending=false;return}
     tries++;
     const fn=window.IntegralFinanceRH?.render;
     if(typeof fn==='function'){

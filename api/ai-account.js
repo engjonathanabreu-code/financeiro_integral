@@ -1,12 +1,15 @@
 const { reserveAIQuota } = require('../lib/ai-quota');
-const { providerData, parseOutput, invalidResponse, sendError, noKey } = require('../lib/ai-provider');
+const { providerData, parseOutput, sendError, noKey } = require('../lib/ai-provider');
 const {requireProfile}=require('../lib/auth');
 const {resolveFile}=require('../lib/ai-file');
-module.exports=async function handler(req,res){
+const { withRequest } = require('../lib/request-context');
+const { validateInput, validateAccount } = require('../lib/ai-validation');
+module.exports=withRequest(async function handler(req,res){
   if(req.method!=='POST')return res.status(405).json({ok:false,error:'METHOD_NOT_ALLOWED'});
   const auth=await requireProfile(req,res,'financeiro');if(!auth)return;
   if(!process.env.OPENAI_API_KEY)return sendError(res,noKey());
   try{
+    validateInput(req.body || {}, 'account');
     const {fileName='',accounts=[]}=req.body||{};
     const image=await resolveFile(req.body||{},'image',auth.user.id,req.headers.authorization);
 
@@ -34,10 +37,9 @@ module.exports=async function handler(req,res){
     if(!await reserveAIQuota(req,res,'contas'))return;
     const data=await providerData({model,input:[{role:'user',content:[{type:'input_text',text:prompt},attachment]}],
       text:{format:{type:'json_schema',name:'integral_account_analysis_batch',strict:true,schema}}});
-    const {account,payments}=parseOutput(data);
-    if(!account||typeof account!=='object'||!Array.isArray(payments)||!payments.length)throw invalidResponse();
-    return res.status(200).json({ok:true,model:data.model||model,inputType:isPdf?'pdf':'image',account,payments});
+    const {account,payments}=validateAccount(parseOutput(data), clean);
+    return res.status(200).json({ok:true,model:data.model||model,inputType:isPdf?'pdf':'image',account,payments,reviewRequired:true});
   }catch(error){
     return sendError(res,error);
   }
-};
+}, 'ai-account');

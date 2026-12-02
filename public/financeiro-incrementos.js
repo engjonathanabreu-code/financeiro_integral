@@ -203,7 +203,8 @@ function exportCashCsv(month){
   const lines=[['Data','Descrição','Natureza','Origem','Referência','Tipo','Valor'].map(csvCell).join(';'),...rows.map(r=>[D(r.date),r.description,r.kind||'',r.source||'',r.reference||'',r.direction||'',Number(r.value||0).toFixed(2).replace('.',',')].map(cashCsvCell).join(';'))];
   downloadBlob(new Blob(['﻿'+lines.join('\r\n')],{type:'text/csv;charset=utf-8'}),`fluxo-caixa-${month}.csv`);
 }
-function exportCashPdf(month){
+async function exportCashPdf(month){
+  try{await window.IntegralLazy?.ensure('pdf')}catch(error){alert(error.message);return}
   if(!window.jspdf?.jsPDF){alert('A biblioteca de PDF não carregou. Recarregue a página e tente novamente.');return}
   const rows=cashRowsOf(month),shared=window.IntegralDREShared,ins=shared.sumMoney(rows.filter(r=>r.direction==='Entrada')),outs=shared.sumMoney(rows.filter(r=>r.direction==='Saída'));
   const doc=new window.jspdf.jsPDF({orientation:'landscape',unit:'mm',format:'a4'});

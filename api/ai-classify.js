@@ -1,12 +1,15 @@
 const { reserveAIQuota } = require('../lib/ai-quota');
-const { providerData, parseOutput, invalidResponse, sendError, noKey } = require('../lib/ai-provider');
+const { providerData, parseOutput, sendError, noKey } = require('../lib/ai-provider');
 const {requireProfile}=require('../lib/auth');
-module.exports = async function handler(req, res) {
+const { withRequest } = require('../lib/request-context');
+const { validateInput, validateClassifications } = require('../lib/ai-validation');
+module.exports = withRequest(async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).json({ ok: false, error: 'METHOD_NOT_ALLOWED' });
   if(!await requireProfile(req,res,'financeiro'))return;
   if(!process.env.OPENAI_API_KEY)return sendError(res,noKey());
 
   try {
+    validateInput(req.body || {}, 'classify');
     const { rows = [], natures = [] } = req.body || {};
     if (!Array.isArray(rows) || !rows.length) return res.status(400).json({ ok: false, error: 'ROWS_REQUIRED' });
     if (rows.length > 250) return res.status(400).json({ ok: false, error: 'TOO_MANY_ROWS' });
@@ -72,9 +75,9 @@ module.exports = async function handler(req, res) {
       text: { format: { type:'json_schema', name:'integral_bank_classification', strict:true, schema } }
     });
     const parsed=parseOutput(data);
-    if(!Array.isArray(parsed.classifications))throw invalidResponse();
-    return res.status(200).json({ ok: true, model: data.model, ...parsed });
+    validateClassifications(parsed.classifications, cleanRows.length, allowedNatures);
+    return res.status(200).json({ ok: true, model: data.model, ...parsed, reviewRequired: true });
   } catch (error) {
     return sendError(res,error);
   }
-};
+}, 'ai-classify');
