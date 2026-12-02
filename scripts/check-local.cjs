@@ -1,11 +1,22 @@
 /* Este projeto serve public/ diretamente: verificação de sintaxe e assets, sem transpilar. */
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),assert=require('node:assert/strict');
 const {createHash}=require('node:crypto');
+const {spawnSync}=require('node:child_process');
 const root=path.join(__dirname,'..');let checked=0;
-for(const dir of ['api','lib','public'])for(const name of fs.readdirSync(path.join(root,dir))){
- if(!name.endsWith('.js'))continue;
- new vm.Script(fs.readFileSync(path.join(root,dir,name),'utf8'),{filename:`${dir}/${name}`});checked++;
+function check(file){
+ if(file.endsWith('.mjs')){
+  const result=spawnSync(process.execPath,['--check',file],{encoding:'utf8'});
+  assert.equal(result.status,0,`Sintaxe inválida: ${path.relative(root,file)}\n${result.stderr||result.error||''}`);
+ }else new vm.Script(fs.readFileSync(file,'utf8'),{filename:path.relative(root,file)});
+ checked++;
 }
+function walk(dir){for(const entry of fs.readdirSync(dir,{withFileTypes:true})){
+ const file=path.join(dir,entry.name);
+ if(entry.isDirectory()){if(file!==path.join(root,'public/vendor'))walk(file)}
+ else if(/\.(?:js|cjs|mjs)$/.test(entry.name))check(file);
+}}
+for(const dir of ['api','lib','public','scripts'])walk(path.join(root,dir));
+check(path.join(root,'server.js'));
 const html=fs.readFileSync(path.join(root,'public/index.html'),'utf8');let assets=0;
 for(const match of html.matchAll(/(?:src|href)="([^"?#]+)(?:[?#][^"]*)?"/g)){
  const file=match[1];if(/^(https?:|data:|#)/.test(file))continue;

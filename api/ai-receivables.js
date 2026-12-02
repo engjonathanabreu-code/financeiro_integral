@@ -2,11 +2,14 @@ const { reserveAIQuota } = require('../lib/ai-quota');
 const { providerData, parseOutput, invalidResponse, sendError, noKey } = require('../lib/ai-provider');
 const {requireProfile}=require('../lib/auth');
 const {resolveFile}=require('../lib/ai-file');
-module.exports=async function handler(req,res){
+const { withRequest } = require('../lib/request-context');
+const { validateInput, validateEntries, validateClients } = require('../lib/ai-validation');
+module.exports=withRequest(async function handler(req,res){
  if(req.method!=='POST')return res.status(405).json({ok:false,error:'METHOD_NOT_ALLOWED'});
   const auth=await requireProfile(req,res,'financeiro');if(!auth)return;
  if(!process.env.OPENAI_API_KEY)return sendError(res,noKey());
  try{
+  validateInput(req.body || {}, 'receivables');
   const {fileName='arquivo',mode='payments'}=req.body||{};
   const file=await resolveFile(req.body||{},'file',auth.user.id,req.headers.authorization);
   const configured=String(process.env.OPENAI_FINANCE_MODEL||'').trim();
@@ -54,8 +57,10 @@ module.exports=async function handler(req,res){
     valor_liquidado:Number(pick(r,'l',5)||0),
     desconto:pick(r,'desconto',6)??null
    })).filter(e=>e.pagador||e.documento);
-   return res.status(200).json({ok:true,model:data.model||model,entries});
+   validateEntries(entries);
+   return res.status(200).json({ok:true,model:data.model||model,entries,reviewRequired:true});
   }
-  return res.status(200).json({ok:true,model:data.model||model,...parsed});
+  validateClients(parsed.clients);
+  return res.status(200).json({ok:true,model:data.model||model,...parsed,reviewRequired:true});
  }catch(e){return sendError(res,e)}
-}
+}, 'ai-receivables');

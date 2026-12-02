@@ -135,7 +135,7 @@ function browserContext(db,client){
   };
   const window={IntegralDREShared:shared,IntegralERP:{sb:client},supabase:{createClient:()=>client},addEventListener(){},dispatchEvent(){}};
   const context=vm.createContext({
-    window,document,db,user:{role:'Administrador'},Date:FakeDate,console,save(){saves.push(structuredClone(db))},
+    window,self:window,document,db,user:{role:'Administrador'},Date:FakeDate,console,save(){saves.push(structuredClone(db))},
     $:node,$$:()=>[],esc:String,money:v=>Number(v).toFixed(2),fmt:String,title(value){node('#title').textContent=value},v2state:{cashMonth:'2026-11'},
     v2picker(){return ''},cashflow(){},alert(message){assert.fail(message)},MutationObserver:class{observe(){}},
     CustomEvent:class{}

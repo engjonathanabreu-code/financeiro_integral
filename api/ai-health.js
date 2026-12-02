@@ -1,8 +1,9 @@
 const { requireProfile } = require('../lib/auth');
 const { reserveAIQuota } = require('../lib/ai-quota');
 const { TIMEOUTS, noKey, outputText, providerData, invalidResponse, sendError } = require('../lib/ai-provider');
+const { withRequest } = require('../lib/request-context');
 
-module.exports = async function handler(req,res) {
+module.exports = withRequest(async function handler(req,res) {
   res.setHeader?.('Cache-Control','private, no-store');
   const method = req.method;
   if (!['GET','POST'].includes(method)) {
@@ -28,4 +29,4 @@ module.exports = async function handler(req,res) {
   } catch(error) {
     return sendError(res,error,{health:true});
   }
-};
+}, 'ai-health');

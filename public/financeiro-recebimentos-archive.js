@@ -131,7 +131,6 @@ function ensureArchivedButton(){
 ensureStyles();
 let scheduled=false;
 function tick(){if(scheduled)return;scheduled=true;queueMicrotask(()=>{scheduled=false;ensureArchivedButton();decorateMunicipioRows();decorateClientCards();decorateHistoryRows()})}
-new MutationObserver(tick).observe(document.documentElement,{subtree:true,childList:true});
-document.addEventListener('click',()=>setTimeout(tick,0));
-window.addEventListener('load',tick);setTimeout(tick,0);
+window.IntegralUI?.observeReceivables(tick);
+tick();
 })();

@@ -50,5 +50,5 @@ async function open(row){
  };
 }
 function enhance(){styles();const modal=q('#recebHistoryModal'),table=modal?.querySelector('.receb-history-table');if(!table)return;table.querySelectorAll('tbody tr[data-parcela-id]').forEach(row=>{const cell=row.querySelector('.receb-pay-action');if(!cell||cell.querySelector('[data-edit-parcel]'))return;let actions=cell.querySelector('.receb-parcel-actions');if(!actions){actions=document.createElement('div');actions.className='receb-parcel-actions';while(cell.firstChild)actions.appendChild(cell.firstChild);cell.appendChild(actions)}const b=document.createElement('button');b.type='button';b.className='receb-parcel-edit';b.dataset.editParcel=row.dataset.parcelaId;b.textContent='Editar';b.onclick=()=>open(row);actions.prepend(b)})}
-const observer=new MutationObserver(enhance);observer.observe(document.documentElement,{subtree:true,childList:true});document.addEventListener('click',()=>setTimeout(enhance,20));window.addEventListener('load',enhance);setTimeout(enhance,300);
+window.IntegralUI?.observeReceivables(enhance);
 })();
