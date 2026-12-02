@@ -90,6 +90,7 @@ async function open(){
    const options={municipioId:city.value,groupId:group.value,mode:mode.value,referenceDate:date.value||today()},scope=group.selectedOptions[0]?.textContent;
    button.disabled=true;city.disabled=true;group.disabled=true;mode.disabled=true;date.disabled=true;status.textContent='Consultando todas as parcelas e preparando a planilha...';
    try{
+    await root.IntegralLazy?.ensure('xlsx');
     if(!root.XLSX)throw new Error('O gerador Excel não carregou. Atualize a página e tente novamente.');
     const [freshCities,freshClients,freshGroups,parcelas]=await Promise.all([loader.allRows('fin_receb_municipios','nome'),loader.allRows('fin_receb_clientes','nome'),loader.allRows('fin_receb_remessas','id'),loader.allRows('fin_receb_parcelas','vencimento')]);
     if(!d.isConnected||!allowed())return;

@@ -7,8 +7,11 @@ const esc=v=>String(v??'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&
 const money=v=>Number(v||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
 const br=v=>v?new Date(v+'T12:00:00').toLocaleDateString('pt-BR'):'—';
 const competence=v=>v?`${v.slice(5,7)}/${v.slice(0,4)}`:'—';
-let cache={clients:null,municipios:null,at:0};
-window.addEventListener('integral:financeiro-atualizado',()=>{cache={clients:null,municipios:null,at:0};});
+let cache={clients:null,municipios:null,at:0},directoryOperation=null,cacheVersion=0,historyRequest=0;
+function clearCache(){cacheVersion++;directoryOperation=null;cache={clients:null,municipios:null,at:0};historyRequest++}
+window.addEventListener('integral:financeiro-atualizado',clearCache);
+document.addEventListener('integral-receivables-changed',clearCache);
+sb?.auth?.onAuthStateChange?.(event=>{if(event==='SIGNED_OUT'||event==='SIGNED_IN'||event==='USER_UPDATED')clearCache()});
 
 function ensureStyles(){
  if(document.getElementById('recebHistoryStyles'))return;
@@ -69,9 +72,13 @@ function ensureStyles(){
 async function getDirectory(force=false){
  if(!sb)return {clients:[],municipios:[]};
  if(!force&&cache.clients&&Date.now()-cache.at<30000)return cache;
- const [c,m]=await Promise.all([window.IntegralReceivables.allRows('fin_receb_clientes','nome').then(data=>({data})),window.IntegralReceivables.allRows('fin_receb_municipios','nome').then(data=>({data}))]);
- if(c.error)throw c.error;if(m.error)throw m.error;
- cache={clients:c.data||[],municipios:m.data||[],at:Date.now()};return cache;
+ if(directoryOperation)return directoryOperation;
+ const version=cacheVersion;
+ const operation=Promise.all([window.IntegralReceivables.allRows('fin_receb_clientes','nome'),window.IntegralReceivables.allRows('fin_receb_municipios','nome')]).then(([clients,municipios])=>{
+  if(version!==cacheVersion)throw Error('A sessão ou os dados mudaram. Pesquise novamente.');
+  cache={clients,municipios,at:Date.now()};return cache;
+ }).finally(()=>{if(directoryOperation===operation)directoryOperation=null});
+ directoryOperation=operation;return operation;
 }
 
 function currentReferenceMonth(){return document.querySelector('#recebMonth')?.value||new Date().toISOString().slice(0,7)}
@@ -80,14 +87,16 @@ function makeModal(title,body){
  document.querySelector('#recebHistoryModal')?.remove();
  const d=document.createElement('div');d.id='recebHistoryModal';d.className='modal-backdrop';d.style.zIndex='10020';
  d.innerHTML=`<section class="modal"><header class="modal-head"><h3>${esc(title)}</h3><button class="btn icon ghost" data-history-close>×</button></header><div class="modal-body">${body}</div><footer class="modal-foot"><button class="btn ghost" data-history-close>Fechar</button></footer></section>`;
- document.body.appendChild(d);d.querySelectorAll('[data-history-close]').forEach(b=>b.onclick=()=>d.remove());return d;
+ document.body.appendChild(d);window.IntegralUI?.setupDialog(d);d.querySelectorAll('[data-history-close]').forEach(b=>b.onclick=()=>d.remove());return d;
 }
 
 async function showHistory(clientId){
  if(!sb)return;
+ const request=++historyRequest,ticket=window.IntegralFinanceRouter?.capture();
  try{
   const dir=await getDirectory();const client=dir.clients.find(c=>c.id===clientId);if(!client)return;
   const r=await sb.from('fin_receb_parcelas').select('*').eq('cliente_id',clientId).order('vencimento');if(r.error)throw r.error;
+  if(request!==historyRequest||ticket&&!window.IntegralFinanceRouter.isCurrent(ticket))return;
   const ps=r.data||[],paid=ps.filter(p=>p.status==='Pago'),late=ps.filter(p=>p.status==='Inadimplente'),open=ps.filter(p=>!['Pago','Inadimplente','Cancelado'].includes(p.status));
   const ref=currentReferenceMonth();
   const body=`<div style="display:flex;justify-content:space-between;gap:12px;align-items:flex-start;margin-bottom:14px;flex-wrap:wrap"><div><b>${esc(client.nome)}</b><div class="muted">${esc(client.codigo||client.cpf_cnpj||'')}</div></div><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><div class="receb-status">Competência selecionada ${competence(ref+'-01')}</div><button type="button" class="btn small" data-add-parcel>+ Parcela</button></div></div>
@@ -107,7 +116,7 @@ function addParcel(client,ps){
  let next='';if(last?.vencimento){const [y,m,d]=last.vencimento.split('-').map(Number);const dt=new Date(y,m,1,12);dt.setDate(Math.min(d,new Date(y,m+1,0).getDate()));next=dt.toISOString().slice(0,10)}
  const d=document.createElement('div');d.id='recebAddParcel';d.className='modal-backdrop';d.style.zIndex='10030';
  d.innerHTML=`<section class="modal" style="width:min(520px,96vw)"><header class="modal-head"><h3>Nova parcela — ${esc(client.nome)}</h3><button class="btn icon ghost" data-close>×</button></header><form id="recebAddParcelForm"><div class="modal-body"><div class="form-grid"><div class="field"><label>Número</label><input name="numero" type="number" min="1" value="${numero}" required></div><div class="field"><label>Vencimento</label><input name="vencimento" type="date" value="${next}" required></div><div class="field"><label>Valor previsto</label><input name="valor" type="number" step="0.01" min="0" value="${last?.valor_previsto??''}" required></div><div class="field"><label>Status</label><select name="status"><option>Pendente</option><option>Pago</option><option>Inadimplente</option></select></div><div class="field"><label>Pago em</label><input name="pago_em" type="date"></div><div class="field"><label>Valor pago</label><input name="valor_pago" type="number" step="0.01" min="0"></div></div><div class="notice warn compact" data-msg hidden></div></div><footer class="modal-foot"><button type="button" class="btn ghost" data-close>Cancelar</button><button class="btn" type="submit">Salvar parcela</button></footer></form></section>`;
- document.body.appendChild(d);d.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>d.remove());
+ document.body.appendChild(d);window.IntegralUI?.setupDialog(d);d.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>d.remove());
  const form=d.querySelector('form'),msg=d.querySelector('[data-msg]');
  form.onsubmit=async e=>{e.preventDefault();const f=Object.fromEntries(new FormData(form)),btn=form.querySelector('[type=submit]');const paid=f.status==='Pago';
   if(paid&&!f.pago_em){msg.hidden=false;msg.textContent='Informe a data do pagamento.';return}
@@ -134,8 +143,9 @@ function convertMunicipioToCards(){
   const openBtn=row.querySelector('button[data-client]');const id=openBtn?.dataset.client;if(!id)return;
   const tds=row.querySelectorAll('td');const name=tds[0]?.querySelector('b')?.textContent?.trim()||'Cliente';const code=tds[0]?.querySelector('small')?.textContent?.trim()||'';const parcela=tds[1]?.textContent?.trim()||'—';const venc=tds[2]?.textContent?.trim()||'—';const status=tds[3]?.textContent?.trim()||'Sem parcela';const valor=tds[4]?.textContent?.trim()||'—';
   const card=document.createElement('article');card.className='receb-client-card';card.dataset.clientId=id;
-  card.innerHTML=`<div class="receb-client-card-head"><div><h4>${esc(name)}</h4><div class="receb-client-code">${esc(code)}</div></div><span class="receb-status ${esc(status)}">${esc(status)}</span></div><div class="receb-client-current"><span>Parcela na competência</span><b>${esc(parcela)}</b><span>Vencimento</span><b>${esc(venc)}</b><span>Valor</span><b>${esc(valor)}</b></div><div class="receb-card-actions"><button class="btn small secondary" data-card-edit>Editar</button><button class="btn small danger" data-card-delete>Excluir</button></div>`;
+  card.innerHTML=`<div class="receb-client-card-head"><div><h4>${esc(name)}</h4><div class="receb-client-code">${esc(code)}</div></div><span class="receb-status ${esc(status)}">${esc(status)}</span></div><div class="receb-client-current"><span>Parcela na competência</span><b>${esc(parcela)}</b><span>Vencimento</span><b>${esc(venc)}</b><span>Valor</span><b>${esc(valor)}</b></div><div class="receb-card-actions"><button type="button" class="btn small secondary" data-card-history>Ver histórico</button><button class="btn small secondary" data-card-edit>Editar</button><button class="btn small danger" data-card-delete>Excluir</button></div>`;
   card.addEventListener('click',ev=>{if(ev.target.closest('button'))return;showHistory(id)});
+  card.querySelector('[data-card-history]').onclick=()=>showHistory(id);
   card.querySelector('[data-card-edit]').onclick=ev=>{ev.stopPropagation();openBtn.click();setTimeout(()=>document.querySelector('#editC')?.click(),0)};
   card.querySelector('[data-card-delete]').onclick=ev=>{ev.stopPropagation();openBtn.click();setTimeout(()=>{const del=document.querySelector('#delC');if(!del)return;del.click();cache.clients=null;reopenMunicipioWhenDeletionFinishes(municipioNome)},0)};
   cards.appendChild(card);
@@ -143,18 +153,34 @@ function convertMunicipioToCards(){
  wrap.replaceChildren(cards);wrap.dataset.cardsReady='1';
 }
 
-async function addSearch(){
+function normalizeSearch(value){return String(value||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('pt-BR').trim()}
+function addSearch(){
  if(document.querySelector('#recebClientSearch')||document.querySelector('#title')?.textContent?.trim()!=='Recebimentos')return;
  const toolbar=document.querySelector('.receb-toolbar');if(!toolbar)return;
  ensureStyles();
- const left=toolbar.querySelector('.left')||toolbar;const holder=document.createElement('div');holder.className='receb-search-wrap';holder.id='recebClientSearch';holder.innerHTML=`<div class="receb-search-box"><span aria-hidden="true">🔎</span><input type="search" placeholder="Buscar cliente pelo nome" autocomplete="off"></div><div class="receb-search-results" hidden></div>`;left.appendChild(holder);
- const input=holder.querySelector('input'),results=holder.querySelector('.receb-search-results');
- input.addEventListener('input',async()=>{const term=input.value.trim().toLocaleLowerCase('pt-BR');if(term.length<2){results.hidden=true;results.innerHTML='';return;}try{const dir=await getDirectory();const found=dir.clients.filter(c=>c.ativo!==false&&((c.nome||'').toLocaleLowerCase('pt-BR').includes(term)||(c.codigo||'').toLocaleLowerCase('pt-BR').includes(term))).slice(0,15);results.innerHTML=found.map(c=>{const m=dir.municipios.find(x=>x.id===c.municipio_id);return`<button class="receb-search-item" data-search-client="${c.id}"><b>${esc(c.nome)}</b><small>${esc(c.codigo||'')} · ${esc(m?.nome||'Município não informado')}</small></button>`}).join('')||'<div class="muted" style="padding:10px">Nenhum cliente encontrado.</div>';results.hidden=false;results.querySelectorAll('[data-search-client]').forEach(b=>b.onclick=()=>{results.hidden=true;input.value=b.querySelector('b')?.textContent||input.value;showHistory(b.dataset.searchClient)})}catch(e){results.innerHTML='<div class="muted" style="padding:10px">Não foi possível consultar os clientes.</div>';results.hidden=false;}});
- document.addEventListener('click',ev=>{if(!holder.contains(ev.target))results.hidden=true});
+ const left=toolbar.querySelector('.left')||toolbar,holder=document.createElement('div');holder.className='receb-search-wrap';holder.id='recebClientSearch';
+ holder.innerHTML='<div class="receb-search-box"><span aria-hidden="true">🔎</span><input type="search" aria-label="Buscar cliente por nome, código ou CPF/CNPJ" placeholder="Nome, código ou CPF/CNPJ" autocomplete="off" aria-controls="recebSearchResults" aria-expanded="false"></div><div id="recebSearchResults" class="receb-search-results" hidden></div><span class="muted" role="status" aria-live="polite" data-search-status></span>';left.appendChild(holder);
+ const input=holder.querySelector('input'),results=holder.querySelector('.receb-search-results'),status=holder.querySelector('[data-search-status]');
+ let generation=0,timer;
+ const hide=()=>{generation++;clearTimeout(timer);results.hidden=true;input.setAttribute('aria-expanded','false')};
+ async function search(term,request){
+  try{
+   const dir=await getDirectory();if(request!==generation||!holder.isConnected||normalizeSearch(input.value)!==term)return;
+   const digits=term.replace(/\D/g,'');
+   const found=dir.clients.filter(c=>c.ativo!==false&&([c.nome,c.codigo].some(value=>normalizeSearch(value).includes(term))||digits.length>=3&&String(c.cpf_cnpj||'').replace(/\D/g,'').includes(digits)));
+   const shown=found.slice(0,50),municipios=new Map(dir.municipios.map(m=>[m.id,m]));
+   results.innerHTML=shown.map(c=>`<button type="button" class="receb-search-item" data-search-client="${esc(c.id)}"><b>${esc(c.nome)}</b><small>${esc(c.codigo||'')} · ${esc(municipios.get(c.municipio_id)?.nome||'Município não informado')}</small></button>`).join('')||'<div class="muted" style="padding:10px">Nenhum cliente encontrado.</div>';
+   status.textContent=found.length>50?`${found.length} clientes encontrados. Mostrando os primeiros 50; refine a busca.`:`${found.length} cliente(s) encontrado(s).`;
+   results.hidden=false;input.setAttribute('aria-expanded','true');
+  }catch(error){if(request!==generation||!holder.isConnected)return;status.textContent='Não foi possível consultar os clientes. Tente novamente.';results.hidden=true;input.setAttribute('aria-expanded','false')}
+ }
+ input.addEventListener('input',()=>{const term=normalizeSearch(input.value),request=++generation;clearTimeout(timer);results.hidden=true;input.setAttribute('aria-expanded','false');status.textContent='';if(term.length<2)return;timer=setTimeout(()=>search(term,request),180)});
+ holder.addEventListener('click',event=>{const button=event.target.closest('[data-search-client]');if(!button)return;hide();input.value=button.querySelector('b')?.textContent||input.value;showHistory(button.dataset.searchClient)});
+ holder.addEventListener('focusout',()=>queueMicrotask(()=>{if(!holder.contains(document.activeElement))hide()}));
+ holder.addEventListener('keydown',event=>{if(event.key==='Escape'){hide();input.focus()}if(event.key==='ArrowDown'&&event.target===input&&!results.hidden){event.preventDefault();results.querySelector('button')?.focus()}});
 }
 
 ensureStyles();
 window.IntegralReceivablesHistory={show:showHistory};
-const observer=new MutationObserver(()=>{convertMunicipioToCards();addSearch();});observer.observe(document.documentElement,{subtree:true,childList:true});
-document.addEventListener('click',()=>setTimeout(()=>{convertMunicipioToCards();addSearch()},0));window.addEventListener('load',()=>{convertMunicipioToCards();addSearch()});
+window.IntegralUI?.observeReceivables(()=>{convertMunicipioToCards();addSearch()});
 })();

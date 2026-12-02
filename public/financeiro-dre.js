@@ -475,12 +475,13 @@ function cellHtml(v,line,m,has,kind){
 }
 
 async function render(){
+  const ticket=window.IntegralFinanceRouter?.capture('dre');
   if(!isAdmin())return typeof documents==='function'?documents():null;
   const owner=actor();
   try{title('DRE')}catch{const t=q('#title');if(t)t.textContent='DRE'}
   const c=q('#content');if(!c)return;ensureStyle();
   if(!recState.loaded||recState.owner!==owner){c.innerHTML='<div class="notice">Carregando DRE…</div>';await loadRecebimentos()}
-  if(actor()===owner&&q('#title')?.textContent==='DRE')draw();
+  if(actor()===owner&&(!ticket||window.IntegralFinanceRouter.isCurrent(ticket))&&q('#title')?.textContent==='DRE')draw();
 }
 
 function toolbar(extra=''){
@@ -491,7 +492,7 @@ function toolbar(extra=''){
 function bindCommon(){
   qa('[data-dre-tab]').forEach(b=>b.onclick=()=>{tab=b.dataset.dreTab;try{localStorage.setItem('integralDreTab',tab)}catch{}draw()});
   q('#dreYear').onchange=e=>{year=+e.target.value;compPeriod='acum';draw()};
-  q('#dreReload').onclick=async e=>{e.target.disabled=true;e.target.textContent='Atualizando…';await loadRecebimentos(true);draw()};
+  q('#dreReload').onclick=async e=>{e.target.disabled=true;e.target.textContent='Atualizando…';await reload()};
   q('#dreExport').onclick=exportXlsx;
   qa('[data-dre-src]').forEach(s=>{s.onclick=e=>e.stopPropagation();s.onchange=()=>{const d=ensure(),store=s.dataset.dreSrcKind==='prev'?d.dreMonthSourcePrev:d.dreMonthSource;store[s.dataset.dreSrc]=s.value;persist();draw()}});
   qa('[data-dre-line]').forEach(td=>td.onclick=()=>details(td.dataset.dreLine,td.dataset.dreMonth,td.dataset.dreKind));
@@ -631,7 +632,10 @@ function details(lineId,month,kind){
   qa('[data-dre-reclass]',x).forEach(s=>s.onchange=()=>{const d=ensure();if(s.value===s.dataset.dreAuto)delete d.dreOverrides[s.dataset.dreReclass];else d.dreOverrides[s.dataset.dreReclass]=s.value;persist();draw()});
 }
 
-function exportXlsx(){
+async function exportXlsx(){
+  const owner=actor();if(!owner)return;
+  try{await window.IntegralLazy?.ensure?.('xlsx')}catch(error){return alert('Não foi possível carregar o gerador Excel: '+(error.message||error))}
+  if(actor()!==owner)return;
   if(!window.XLSX)return alert('Biblioteca de planilhas não carregada.');
   const r2=v=>Math.round(v*100)/100;
   const statement=(X,titleText)=>{
@@ -667,8 +671,22 @@ function exportXlsx(){
   XLSX.utils.book_append_sheet(wb,wc,'Previsto x Realizado');
   const wd=XLSX.utils.aoa_to_sheet(det);wd['!cols']=[{wch:10},{wch:9},{wch:44},{wch:44},{wch:34},{wch:14}];
   XLSX.utils.book_append_sheet(wb,wd,'Lançamentos');
+  const generated=new Date().toISOString();
+  const criteria=[['DRE GERENCIAL — CRITÉRIOS'],['Gerado em (UTC)',generated],['Exercício',year],
+    ['Regime','Caixa gerencial; não representa DRE contábil por competência'],
+    ['Realizado','Movimentos registrados até hoje; histórico da planilha quando selecionado'],
+    ['Previsto','Cronograma previsto das fontes; pagamentos já realizados não são subtraídos do previsto'],
+    ['Fontes distintas','Recebimentos são exibidos separadamente; não somar automaticamente a contratos do ERP'],
+    ['Última sincronização ERP registrada',String(DB().lastErpFinancialSync||'Indisponível')],
+    ['Recebimentos','Situação atual dos pagamentos; não reconstrói saldos históricos'],
+    ['Consulta de Recebimentos',recState.error?'Falha: '+recState.error:recState.loaded?'Concluída nesta sessão':'Não concluída'],
+    [],['Mês','Fonte realizada','Fonte prevista']];
+  for(const month of R.months)criteria.push([month,month<START_MONTH?'Fora do período':monthSource(month)==='planilha'?SEED_SOURCE:'Sistema — Fluxo de Caixa',month<START_MONTH?'Fora do período':monthSource(month,'prev')==='planilha'?PREV_SEED_SOURCE:'Sistema — Planejamento']);
+  const criteriaSheet=XLSX.utils.aoa_to_sheet(criteria);criteriaSheet['!cols']=[{wch:36},{wch:92},{wch:44}];
+  XLSX.utils.book_append_sheet(wb,criteriaSheet,'Critérios e fontes');
   XLSX.writeFile(wb,`DRE_Integral_${year}.xlsx`);
 }
 
-window.IntegralDRE={render,classify,classifyPlan,collect,reload:()=>loadRecebimentos(true).then(draw),lines:LINES};
+async function reload(){const ticket=window.IntegralFinanceRouter?.capture('dre'),owner=actor();await loadRecebimentos(true);if(actor()===owner&&(!ticket||window.IntegralFinanceRouter.isCurrent(ticket))&&q('#title')?.textContent==='DRE')draw()}
+window.IntegralDRE={render,classify,classifyPlan,collect,reload,exportXlsx,lines:LINES};
 })();

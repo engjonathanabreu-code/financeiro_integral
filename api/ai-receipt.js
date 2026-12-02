@@ -1,12 +1,15 @@
 const { reserveAIQuota } = require('../lib/ai-quota');
-const { providerData, parseOutput, invalidResponse, sendError, noKey } = require('../lib/ai-provider');
+const { providerData, parseOutput, sendError, noKey } = require('../lib/ai-provider');
 const {requireProfile}=require('../lib/auth');
 const {resolveFile}=require('../lib/ai-file');
-module.exports = async function handler(req,res){
+const { withRequest } = require('../lib/request-context');
+const { validateInput, validateReceipt } = require('../lib/ai-validation');
+module.exports = withRequest(async function handler(req,res){
   if(req.method!=='POST') return res.status(405).json({ok:false,error:'METHOD_NOT_ALLOWED'});
   const auth=await requireProfile(req,res,'ativo');if(!auth)return;
   if(!process.env.OPENAI_API_KEY)return sendError(res,noKey());
   try{
+    validateInput(req.body || {}, 'receipt');
     const {fileName='',sector='',context='',candidates=[]}=req.body||{};
     const image=await resolveFile(req.body||{},'image',auth.user.id,req.headers.authorization);
     const clean=(Array.isArray(candidates)?candidates:[]).slice(0,200).map(c=>({id:String(c.id||''),date:String(c.date||''),description:String(c.description||'').slice(0,180),value:Number(c.value||0),source:String(c.source||'')}));
@@ -24,9 +27,7 @@ module.exports = async function handler(req,res){
     const data=await providerData({model,input:[{role:'user',content:[{type:'input_text',text:prompt},filePart]}],
       text:{format:{type:'json_schema',name:'integral_receipt_analysis',strict:true,schema}}});
     const parsed=parseOutput(data);
-    if(typeof parsed.value!=='number'||!Number.isFinite(parsed.value))throw invalidResponse();
-    if(!Number.isFinite(Number(parsed.value))||Number(parsed.value)<0) parsed.value=0;
-    if(typeof parsed.date!=='string'||!/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(parsed.date)) parsed.date='';
-    return res.status(200).json({ok:true,model:data.model||model,...parsed});
+    validateReceipt(parsed, clean);
+    return res.status(200).json({ok:true,model:data.model||model,...parsed,reviewRequired:true});
   }catch(error){return sendError(res,error);}
-};
+}, 'ai-receipt');

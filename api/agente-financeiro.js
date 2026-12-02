@@ -2,6 +2,7 @@ const {period,analyze,forModel}=require('../lib/financial-consultant');
 const {requireProfile,requestERP}=require('../lib/auth');
 const {reserveAIQuota}=require('../lib/ai-quota');
 const {TIMEOUTS,aiError,invalidResponse,outputText,parseOutput,providerData,providerError,requestProvider,sendError}=require('../lib/ai-provider');
+const {withRequest,assertActive,currentSignal,markCategory}=require('../lib/request-context');
 const MODEL=()=>process.env.OPENAI_CONSULTOR_MODEL||'gpt-5-mini';
 const CHARTS=['fluxo_mensal','resultado_mensal','saidas_natureza','entradas_natureza','recebimentos_mensal','dre_resumo','planejado_mensal'];
 const CACHE_MS=120000,cache=new Map();
@@ -76,15 +77,17 @@ function aiBody(input,{report,stream}){
 // Repassa o texto da OpenAI ao navegador em NDJSON, à medida que chega.
 async function streamChat(res,input,metrics){
  res.statusCode=200;res.setHeader('Content-Type','application/x-ndjson; charset=utf-8');res.setHeader('X-Accel-Buffering','no');
- const send=o=>res.write(JSON.stringify(o)+'\n');
+ const send=o=>{assertActive();if(!res.destroyed&&!res.writableEnded)res.write(JSON.stringify(o)+'\n')};
  send({type:'meta',base:metrics});
- let full='',model='';
+ let full='',model='',reader;const signal=currentSignal();
+ const cancelReader=()=>{Promise.resolve(reader?.cancel()).catch(()=>{})};
  try{
   const r=await requestProvider(aiBody(input,{stream:true}),TIMEOUTS.chat);
   if(!r.body)throw invalidResponse();
-  const reader=r.body.getReader(),dec=new TextDecoder();let buf='',status='';
+  reader=r.body.getReader();const dec=new TextDecoder();let buf='',status='';
+  signal?.addEventListener('abort',cancelReader,{once:true});
   for(;;){
-   const {done,value}=await reader.read();if(done)break;
+   assertActive();const {done,value}=await reader.read();assertActive();if(done)break;
    buf+=dec.decode(value,{stream:true});
    buf=buf.replace(/\r\n/g,'\n');
    let i;while((i=buf.indexOf('\n\n'))>=0){
@@ -100,11 +103,11 @@ async function streamChat(res,input,metrics){
   if(!full||status!=='completed')throw invalidResponse();
   const {graficos}=chartsFrom(full);
   send({type:'done',modelo:model,graficos});
- }catch(error){const e=providerError(error);send({type:'error',erro:e.message,codigo:e.code})}
- res.end();
+ }catch(error){const e=providerError(error);markCategory(e.code);if(e.code!=='REQUEST_CANCELLED'&&!res.destroyed&&!res.writableEnded)res.write(JSON.stringify({type:'error',erro:e.message,codigo:e.code})+'\n')}
+ finally{signal?.removeEventListener('abort',cancelReader);try{await reader?.cancel()}catch{}reader?.releaseLock();if(!res.destroyed&&!res.writableEnded)res.end()}
 }
 
-module.exports=async function handler(req,res){
+module.exports=withRequest(async function handler(req,res){
  res.setHeader('Cache-Control','private, no-store');
  if(req.method!=='POST')return res.status(405).json({erro:'Use POST.'});
  try{
@@ -146,6 +149,6 @@ module.exports=async function handler(req,res){
   if(error?.status===400)error=aiError(400,'INVALID_REQUEST',error.message);
   return sendError(res,error,{agent:true});
  }
-};
+}, 'agente-financeiro');
 module.exports.config={maxDuration:150};
 module.exports._test={chartsFrom,cache,INSTRUCTIONS};
