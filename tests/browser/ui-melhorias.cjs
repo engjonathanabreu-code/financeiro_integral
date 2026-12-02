@@ -79,7 +79,9 @@ const origin='https://financeiro-ui.test/';
    return nodes;
   });
   assert.equal(values.length,7);assert.ok(values.every(value=>value.inside),JSON.stringify(values));
-  await page.screenshot({path:path.join(process.env.FINANCEIRO_QA_DIR||'/private/tmp','ui-history-mobile.png'),fullPage:true});
+  const qaDirectory=process.env.FINANCEIRO_QA_DIR||require('node:os').tmpdir();
+  await require('node:fs/promises').mkdir(qaDirectory,{recursive:true});
+  await page.screenshot({path:path.join(qaDirectory,'ui-history-mobile.png'),fullPage:true});
   await context.close();console.log('PASS ui: dialogs, veto, lazy retry/dedupe, stale navigation/search, URL Back/Forward and mobile history');
  }finally{await browser.close()}
 })().catch(error=>{console.error(error);process.exitCode=1});
