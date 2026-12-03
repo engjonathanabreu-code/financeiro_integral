@@ -25,6 +25,20 @@ function workbook(rows,{date1904=false}={}){
 }
 const headers=['COD','NOME','INÍCIO','FIM','VALOR PARCELA'];
 
+test('CSV preserva código com zeros, datas brasileiras e moeda antes da validação',async()=>{
+ const bytes=Buffer.from('\ufeffCOD;NOME;INICIO;FIM;VALOR PARCELA\r\n"0000123";"Pessoa Sintética";"05/12/2026";"05/01/2027";"1.234,56"\r\n"TST01_2";"Centavos";"15/12/2026";"15/12/2026";"0,01"\r\n"TST01_3";"Data inválida";"31/02/2026";"15/04/2026";"12,34"');
+ const file={name:'TST01.csv',size:bytes.length,arrayBuffer:async()=>bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength)};
+ const result=await importer().parseWorkbook(file,[city]);
+ assert.equal(result.entries[0].codigo,'0000123');
+ assert.equal(result.entries[0].primeiro_vencimento,'2026-12-15');
+ assert.equal(result.entries[0].numero_parcelas,2);
+ assert.equal(result.entries[0].valor_parcela,1234.56);
+ assert.equal(result.entries[0].totalCents,246912);
+ assert.equal(result.entries[0].errors.length,0);
+ assert.equal(result.entries[1].totalCents,1);
+ assert.match(result.entries[2].errors.join(' '),/Data inválida/);
+});
+
 test('importação interpreta datas BR estritamente e calendário Excel 1904 real',async()=>{
  assert.equal(rules.dateISO('05/12/2026'),'2026-12-05');
  assert.equal(rules.dateISO('31/12/2026'),'2026-12-31');

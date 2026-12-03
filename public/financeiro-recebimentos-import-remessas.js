@@ -53,7 +53,9 @@ async function parseWorkbook(file,municipalities){
  if(!/\.(xlsx|xls|xlsb|csv)$/i.test(file.name))throw Error('Selecione um arquivo CSV ou Excel.');
  await window.IntegralLazy?.ensure?.('xlsx');
  if(!window.XLSX)throw Error('O leitor de Excel está indisponível. Tente novamente.');
- const buffer=await file.arrayBuffer(),wb=XLSX.read(buffer,{type:'array',cellDates:false});
+ // CSV deve conservar texto: coerção automática troca datas BR, remove zeros
+ // de códigos e transforma moeda brasileira antes das validações locais.
+ const buffer=await file.arrayBuffer(),wb=XLSX.read(buffer,{type:'array',cellDates:false,raw:/\.csv$/i.test(file.name)});
  const options={date1904:Boolean(wb.Workbook?.WBProps?.date1904),parseExcel:(value,config)=>XLSX.SSF.parse_date_code(value,config)};
  const entries=[],unrecognized=[];
  for(const sheetName of wb.SheetNames){
