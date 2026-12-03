@@ -74,7 +74,7 @@ function decorateBillsModal(backdrop){
   backdrop.dataset.finBillsReady='1';
   const drop=input.closest('.dropzone')||input.parentElement;
   const list=document.createElement('div');list.className='muted fin-inc-files';list.textContent='Nenhum arquivo selecionado.';drop.appendChild(list);
-  const status=document.createElement('div');status.className='muted fin-inc-status';foot.insertBefore(status,foot.firstChild);
+  const status=document.createElement('div');status.className='muted fin-inc-status';status.setAttribute('role','status');status.setAttribute('aria-live','polite');foot.insertBefore(status,foot.firstChild);
   const send=document.createElement('button');send.type='button';send.className='btn';send.textContent='Enviar para análise da IA';send.disabled=true;foot.appendChild(send);
   input.addEventListener('change',()=>{const files=[...(input.files||[])];send.disabled=!files.length;list.innerHTML=files.length?files.map(f=>`• ${E(f.name)}`).join('<br>'):'Nenhum arquivo selecionado.';status.textContent=files.length?`${files.length} arquivo(s) pronto(s) para envio.`:''});
   send.addEventListener('click',async()=>{
@@ -297,7 +297,26 @@ document.addEventListener('integral-finance-modules-saved',accountsChanged);
 window.addEventListener('online',()=>{if(mirror.retryPending){mirror.retries=0;scheduleMirror()}});
 
 /* ---------- ligação com as telas ---------- */
+function decorateLegacyLabels(){
+  for(const id of ['erpEmail','erpPass']){
+    const input=q('#'+id),label=input?.previousElementSibling;
+    if(label?.tagName==='LABEL'&&!label.htmlFor)label.htmlFor=id;
+  }
+  for(const [selector,label]of [['#v2AccountsMonth','Competência das contas'],['#v2DocsMonth','Competência dos documentos fiscais'],['#aiBankFile','Arquivo CSV do extrato bancário']]){
+    const field=q(selector);if(field&&!field.hasAttribute('aria-label'))field.setAttribute('aria-label',label);
+  }
+  for(const selector of ['#erpErr','#aiStatus']){
+    const status=q(selector);if(!status)continue;
+    status.setAttribute('role',selector==='#erpErr'?'alert':'status');status.setAttribute('aria-live','polite');
+  }
+  qa('.modal-backdrop [data-airow]').forEach((row,index)=>{
+    for(const [selector,label]of [['[data-aisel]','Selecionar movimentação'],['[data-aikind]','Natureza da movimentação'],['[data-aidesc]','Descrição da movimentação']]){
+      const field=q(selector,row);if(field&&!field.hasAttribute('aria-label'))field.setAttribute('aria-label',label+' '+(index+1));
+    }
+  });
+}
 function decorateAll(){
+  try{decorateLegacyLabels()}catch(e){console.error(e)}
   try{qa('.modal-backdrop').forEach(decorateBillsModal)}catch(e){console.error(e)}
   try{decorateAccountCards()}catch(e){console.error(e)}
   try{decorateDashboard()}catch(e){console.error(e)}

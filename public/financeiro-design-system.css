@@ -25,7 +25,7 @@
   /* 08 Status */
   --ds-info:#1F5FA8;--ds-info-bg:#E7F0FA;--ds-info-border:#C7DBF1;
   --ds-success:#1E7B45;--ds-success-bg:#E4F3EA;--ds-success-border:#BFE2CC;
-  --ds-warning:#B25E09;--ds-warning-bg:#FDF0DF;--ds-warning-border:#F4D3A8;
+  --ds-warning:#93500B;--ds-warning-bg:#FDF0DF;--ds-warning-border:#F4D3A8;
   --ds-danger:#B42318;--ds-danger-bg:#FBE7E6;--ds-danger-border:#F0C3BF;
   /* 04 Cantos */
   --ds-r-field:8px;--ds-r-card:12px;--ds-r-pill:999px;
@@ -115,7 +115,7 @@ h1,h2,h3,h4{color:var(--ds-text);letter-spacing:-.01em}
 .btn.secondary:hover,.btn.ghost:hover{background:var(--ds-primary-soft);color:var(--ds-primary);border-color:var(--ds-primary)}
 .btn.danger{background:var(--ds-surface);color:var(--ds-danger);border:1px solid var(--ds-danger-border)}
 .btn.danger:hover{background:var(--ds-danger-bg);border-color:var(--ds-danger);color:var(--ds-danger)}
-.btn:disabled,.btn[disabled],.btn[aria-disabled="true"]{background:var(--ds-disabled)!important;border-color:var(--ds-disabled)!important;color:#fff!important;cursor:not-allowed;opacity:1}
+.btn:disabled,.btn[disabled],.btn[aria-disabled="true"]{background:var(--ds-surface-2)!important;border-color:var(--ds-border-strong)!important;color:var(--ds-muted)!important;cursor:not-allowed;opacity:1}
 .btn.small{min-height:28px;padding:4px 10px;font-size:12px;border-radius:var(--ds-r-field)}
 .btn.icon{width:32px;height:32px;min-height:32px;padding:0;border-radius:var(--ds-r-field)}
 .btn.wide{min-height:40px}
@@ -141,7 +141,7 @@ input,select,textarea{border:1px solid var(--ds-border);border-radius:var(--ds-r
 textarea{min-height:88px}
 input[type=checkbox],input[type=radio]{min-height:0;width:auto;accent-color:var(--ds-primary)}
 input[type=file]{min-height:0;padding:8px}
-input::placeholder,textarea::placeholder{color:#8795A3}
+input::placeholder,textarea::placeholder{color:var(--ds-muted);opacity:1}
 input:hover,select:hover,textarea:hover{border-color:var(--ds-border-strong)}
 input:focus,select:focus,textarea:focus{border-color:var(--ds-primary);box-shadow:var(--ds-focus);outline:0}
 input:user-invalid,select:user-invalid,textarea:user-invalid,input[aria-invalid="true"]{border-color:var(--ds-danger);box-shadow:none}

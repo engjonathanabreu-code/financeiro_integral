@@ -5,7 +5,7 @@
 })(typeof self!=='undefined'?self:this,function(shared){
   'use strict';
 
-  const {dateKey,cents,norm,cancelled,settled,openERP}=shared;
+  const {dateKey,paymentDate,cents,norm,cancelled,settled,openERP}=shared;
   const dayMs=86400000;
   const dates={event:'Data do evento',due:'Vencimento',paid:'Pagamento',received:'Recebimento',competence:'Competência'};
   const scopes={
@@ -53,15 +53,6 @@
     return {start:shiftDays(start,-days),end:shiftDays(start,-1)};
   }
   const asDate=value=>dateKey(value)||(/^\d{4}-(0[1-9]|1[0-2])$/.test(text(value))?text(value):'');
-  const financeDate=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Sao_Paulo',year:'numeric',month:'2-digit',day:'2-digit'});
-  function datedPayment(value){
-    const raw=text(value);
-    if(!/T.*(?:Z|[+-]\d{2}:?\d{2})$/i.test(raw))return dateKey(raw);
-    const timestamp=new Date(raw);
-    if(!Number.isFinite(+timestamp))return '';
-    const parts=Object.fromEntries(financeDate.formatToParts(timestamp).map(part=>[part.type,part.value]));
-    return [parts.year,parts.month,parts.day].join('-');
-  }
   const explicitTransfer=row=>row.internalTransfer===true||row.transferenciaInterna===true||
     norm(row.kind||row.category)==='TRANSFERENCIA INTERNA';
   const recurrenceStep=row=>({Trimestral:3,Semestral:6,Anual:12})[row.cadence]||
@@ -101,7 +92,7 @@
         id:String(payment.id),description:master?.name||payment.description||'Conta cadastrada',
         direction:'Saída',source:'Contas',scope:'operational',
         due:dateKey(payment.due),competence:asDate(payment.competence||payment.competencia),
-        paid:datedPayment(payment.paidAt),category:master?.category||payment.category,subcategory:master?.subcategory,
+        paid:paymentDate(payment.paidAt),category:master?.category||payment.category,subcategory:master?.subcategory,
         sector:master?.sector||payment.sector,supplier:master?.supplier||payment.supplier,
         account:master?.financialAccount||payment.financialAccount,center:master?.costCenter||payment.costCenter,
         project:master?.project||payment.project,person:payment.responsible||master?.responsible,

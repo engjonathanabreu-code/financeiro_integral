@@ -36,6 +36,24 @@
     return direction==='asc'?result:-result;
   }
 
+  function enhanceAccountOpeners(table){
+    table.querySelectorAll('tbody tr[data-v4master]').forEach(row=>{
+      if(row.querySelector('[data-account-open]'))return;
+      const name=row.cells[0]?.querySelector('b'),open=row.onclick;
+      if(!name||typeof open!=='function')return;
+      const button=document.createElement('button');
+      button.type='button';button.className='account-open-button';button.dataset.accountOpen=row.dataset.v4master;
+      button.setAttribute('aria-label','Abrir conta '+(name.textContent.trim()||'sem nome'));
+      name.replaceWith(button);button.append(name);
+      // Preserve o clique da linha, sem abrir a conta ao acionar outro controle nela.
+      row.onclick=function(event){
+        if(event.defaultPrevented||event.target.closest?.('button,a,input,select,textarea,[role="button"]'))return;
+        return open.call(this,event);
+      };
+      button.onclick=event=>{event.preventDefault();event.stopPropagation();row.click()};
+    });
+  }
+
   function enhanceAccountsTable(){
     const table=document.querySelector('#content .table-wrap table.table');
     if(!table || table.dataset.accountsSortable==='true') return;
@@ -44,6 +62,7 @@
     if(!tbody || !headers.length) return;
 
     table.dataset.accountsSortable='true';
+    enhanceAccountOpeners(table);
     let sortIndex=-1;
     let sortDirection='asc';
 

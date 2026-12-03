@@ -1,127 +1,33 @@
-#recebModal .modal{
-  width:min(1420px,calc(100vw - 32px))!important;
-  max-width:none!important;
+/* Scoped client rows: preserve full names, amounts, status and every action. */
+#recebModal .modal {width:min(1420px,calc(100vw - 32px));max-width:none}
+#recebModal .modal-body,#recebModal .table-wrap {min-width:0;max-width:100%}
+#recebModal .receb-client-cards {display:grid;grid-template-columns:minmax(0,1fr);gap:12px;margin-top:12px;width:100%;min-width:0}
+#recebModal .receb-client-card {display:grid;grid-template-columns:minmax(180px,1.2fr) minmax(240px,1.5fr) minmax(220px,auto);align-items:center;gap:16px;padding:14px;border-radius:12px;min-width:0;width:100%;box-sizing:border-box;background:var(--ds-surface);border-color:var(--ds-border);color:var(--ds-text)}
+#recebModal .receb-client-card-head {display:grid;gap:8px;min-width:0}
+#recebModal .receb-client-card h4 {font-size:14px;line-height:1.4;white-space:normal;overflow-wrap:anywhere;color:var(--ds-text);margin:0}
+#recebModal .receb-client-code {font-size:12px;white-space:normal;overflow-wrap:anywhere;color:var(--ds-muted);margin-top:4px}
+#recebModal .receb-client-current {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);align-items:start;gap:6px 12px;min-width:0;font-size:13px;margin:0;padding:0;border:0}
+#recebModal .receb-client-current span {color:var(--ds-muted);white-space:normal;overflow-wrap:anywhere}
+#recebModal .receb-client-current b {color:var(--ds-text);white-space:normal;overflow-wrap:anywhere;text-align:right;font-size:13px;font-variant-numeric:tabular-nums}
+#recebModal .receb-card-actions {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch;gap:8px;margin:0;min-width:0;max-width:320px;white-space:normal}
+#recebModal .receb-card-actions .btn {flex:1 1 100%;min-height:40px;font-size:13px;line-height:1.3;padding:8px 10px}
+#recebModal .receb-client-card .receb-status {display:inline-flex;justify-self:start;white-space:normal;overflow-wrap:anywhere;font-size:12px;max-width:100%;color:var(--ds-info);background:var(--ds-info-bg);border-color:var(--ds-info-border)}
+#recebModal .receb-client-card .receb-status.Pago {color:var(--ds-success);background:var(--ds-success-bg);border-color:var(--ds-success-border)}
+#recebModal .receb-client-card .receb-status.Inadimplente {color:var(--ds-danger);background:var(--ds-danger-bg);border-color:var(--ds-danger-border)}
+@media(max-width:900px) {
+ #recebModal .receb-client-card {grid-template-columns:minmax(0,1fr);gap:14px}
+ #recebModal .receb-client-card-head {grid-template-columns:minmax(0,1fr) auto;align-items:start}
+ #recebModal .receb-client-card-head>.receb-status {max-width:130px}
+ #recebModal .receb-card-actions {max-width:none}
+ #recebModal .receb-card-actions .btn {flex:1 1 120px}
 }
-#recebModal .modal-body{
-  overflow-x:hidden!important;
+@media(max-width:520px) {
+ #recebModal .modal {width:calc(100vw - 20px)}
+ #recebModal .receb-client-card {padding:12px}
+ #recebModal .receb-client-card-head {grid-template-columns:minmax(0,1fr)}
+ #recebModal .receb-client-card-head>.receb-status {max-width:100%}
+ #recebModal .receb-card-actions .btn {min-height:44px}
 }
-#recebModal .table-wrap{
-  overflow-x:hidden!important;
-}
-.receb-client-cards{
-  display:grid!important;
-  grid-template-columns:1fr!important;
-  gap:8px!important;
-  margin-top:10px!important;
-  width:100%!important;
-}
-.receb-client-card{
-  padding:9px 11px!important;
-  border-radius:10px!important;
-  min-height:0!important;
-  width:100%!important;
-  box-sizing:border-box!important;
-  display:grid!important;
-  grid-template-columns:minmax(220px,1.6fr) auto minmax(360px,2fr) auto!important;
-  gap:10px!important;
-  align-items:center!important;
-}
-.receb-client-card-head{
-  display:block!important;
-  min-width:0!important;
-}
-.receb-client-card-head>.receb-status{
-  display:none!important;
-}
-.receb-client-card h4{
-  font-size:14px!important;
-  line-height:1.15!important;
-  white-space:nowrap!important;
-  overflow:hidden!important;
-  text-overflow:ellipsis!important;
-}
-.receb-client-code{
-  font-size:11px!important;
-  margin-top:2px!important;
-  white-space:nowrap!important;
-  overflow:hidden!important;
-  text-overflow:ellipsis!important;
-}
-.receb-client-current{
-  margin:0!important;
-  padding:0!important;
-  border-top:0!important;
-  display:grid!important;
-  grid-template-columns:auto auto auto auto auto auto!important;
-  gap:4px 7px!important;
-  align-items:center!important;
-  font-size:11px!important;
-  min-width:0!important;
-}
-.receb-client-current span{
-  color:#6f827e!important;
-  white-space:nowrap!important;
-}
-.receb-client-current b{
-  white-space:nowrap!important;
-  font-size:12px!important;
-}
-.receb-client-current span:nth-of-type(1)::after{content:':'}.receb-client-current span:nth-of-type(2)::after{content:':'}.receb-client-current span:nth-of-type(3)::after{content:':' }
-.receb-card-actions{
-  margin:0!important;
-  gap:5px!important;
-  justify-content:flex-end!important;
-  display:flex!important;
-  white-space:nowrap!important;
-}
-.receb-card-actions .btn{
-  flex:0 0 auto!important;
-  min-width:auto!important;
-  padding:4px 8px!important;
-  font-size:10px!important;
-  line-height:1.1!important;
-}
-.receb-client-card .receb-status{
-  font-size:10px!important;
-  padding:3px 6px!important;
-  justify-self:start!important;
-}
-.receb-remessa-group{
-  width:100%!important;
-}
-@media(max-width:1100px){
-  #recebModal .modal{width:calc(100vw - 20px)!important}
-  .receb-client-card{
-    grid-template-columns:minmax(190px,1.3fr) auto minmax(300px,1.7fr) auto!important;
-    gap:7px!important;
-  }
-  .receb-client-current{font-size:10px!important;gap:3px 5px!important}
-  .receb-client-current b{font-size:11px!important}
-}
-@media(max-width:820px){
-  .receb-client-card{
-    display:block!important;
-  }
-  .receb-client-card-head{
-    display:flex!important;
-    justify-content:space-between!important;
-    align-items:center!important;
-    gap:8px!important;
-  }
-  .receb-client-card-head>.receb-status{display:inline-flex!important}
-  .receb-client-current{
-    margin-top:7px!important;
-    padding-top:7px!important;
-    border-top:1px solid #edf2f0!important;
-    grid-template-columns:1fr auto!important;
-  }
-  .receb-card-actions{
-    margin-top:7px!important;
-  }
-  .receb-card-actions .btn{flex:1!important}
-}
-@media(max-width:520px){
-  #recebModal .modal{width:calc(100vw - 8px)!important}
-  .receb-client-card{padding:8px!important}
-  .receb-client-card h4{font-size:13px!important}
+@media(max-width:740px),(pointer:coarse) {
+ #recebModal .receb-card-actions .btn {min-height:44px}
 }

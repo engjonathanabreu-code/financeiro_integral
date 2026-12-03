@@ -1,0 +1,90 @@
+/* Visual refinement of the existing shell and its own dialogs. Chart geometry
+   and transitions are intentionally outside this layer. Loaded after all CSS. */
+#app .content {min-width:0;line-height:1.5}
+#app .sidebar.fin-navigation {min-height:0;max-height:100dvh}
+#app .fin-navigation>.nav {min-height:0;overflow-y:auto;overscroll-behavior-y:contain}
+#app .fin-navigation>.nav button {min-height:40px;flex-shrink:0}
+#app .topbar {min-height:64px;height:auto;gap:12px}
+#app .topbar h2 {line-height:1.2;overflow-wrap:anywhere}
+#app .section-title {margin-block:24px 12px;line-height:1.3}
+#app .toolbar,#app .actions,.modal-backdrop .modal-foot {gap:8px}
+#app .toolbar,#app .toolbar>.left,#app .toolbar>.right {min-width:0;flex-wrap:wrap}
+#app .toolbar>.left,#app .toolbar>.right {max-width:100%}
+#app .card.metric b,#app .fin-agent-kpi b {font-variant-numeric:tabular-nums;overflow-wrap:anywhere;white-space:normal;text-overflow:clip}
+#app .metric small {display:block;line-height:1.45;margin-top:4px}
+#app .field label,.modal-backdrop .field label {font-size:13px;line-height:1.4}
+#app .form-grid>.field,.modal-backdrop .form-grid>.field {min-width:0}
+#app .btn,.modal-backdrop .modal .btn,dialog.vehicle-dialog .btn,dialog.ailos-search-dialog .btn,dialog[data-planning-detail] .btn,#finAgentPanel .btn {min-height:40px;line-height:1.3;font-size:13px;padding:8px 12px;white-space:normal;overflow-wrap:anywhere;max-width:100%}
+#app .btn.icon,.modal-backdrop .modal .btn.icon,#finAgentPanel .btn.icon {width:40px;height:40px;min-width:40px;min-height:40px;flex-shrink:0;padding:0}
+#app .icon-btn,.modal-backdrop .icon-btn {min-width:36px;min-height:36px;line-height:1.2}
+#app .segmented button,#app .register-tabs button,#app .dre-tabs button,#app .ailos-tabs button,#app .pp-tabs button {min-height:40px;padding:8px 12px;line-height:1.3;font-size:13px}
+#app .segmented,#app .register-tabs,#app .dre-tabs {flex-wrap:wrap;max-width:100%;gap:6px}
+#app :is(button,a,input,select,textarea,summary,[tabindex="0"]):focus-visible,
+.modal-backdrop .modal :is(button,a,input,select,textarea,summary,[tabindex="0"]):focus-visible,
+dialog.vehicle-dialog :focus-visible,dialog.ailos-search-dialog :focus-visible,dialog[data-planning-detail] :focus-visible,#finAgentPanel :focus-visible {outline:2px solid var(--ds-primary);outline-offset:3px}
+#app button:disabled,.modal-backdrop button:disabled {cursor:not-allowed}
+#app .btn:disabled:hover,.modal-backdrop .modal .btn:disabled:hover {transform:none;box-shadow:none}
+#app .btn[data-fin-icon]::before,.modal-backdrop .btn[data-fin-icon]::before {flex-shrink:0;align-self:center}
+.modal-backdrop .modal {min-width:0;max-height:calc(100dvh - 24px)}
+.modal-backdrop .modal-head,.modal-backdrop .modal-foot {flex-shrink:0}
+.modal-backdrop .modal-head h3 {line-height:1.35;overflow-wrap:anywhere}
+.modal-backdrop .modal-body {min-width:0;overscroll-behavior:contain}
+.modal-backdrop .modal .notice,#app .notice {overflow-wrap:anywhere}
+dialog.vehicle-dialog,dialog.ailos-search-dialog,dialog[data-planning-detail] {color:var(--ds-text);background:var(--ds-surface);border-color:var(--ds-border)}
+dialog.vehicle-dialog::backdrop,dialog.ailos-search-dialog::backdrop,dialog[data-planning-detail]::backdrop {background:var(--ds-backdrop)}
+#app .cash-sort-button,#app .dre-detail-button {border:0;border-radius:6px;background:transparent;color:inherit;font:inherit;font-variant-numeric:inherit;cursor:pointer}
+#app .cash-sort-button {display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:6px 4px;text-align:inherit}
+#app .dre-detail-button {width:100%;min-height:36px;padding:6px 4px;text-align:inherit}
+#app .cash-sort-button:hover,#app .dre-detail-button:hover {background:var(--ds-primary-soft);color:var(--ds-primary)}
+#app .account-open-button {display:inline-flex;align-items:center;min-width:0;max-width:100%;min-height:36px;box-sizing:border-box;padding:6px 4px;border:0;border-radius:6px;background:transparent;color:var(--ds-primary);font:inherit;text-align:left;white-space:normal;overflow-wrap:anywhere;vertical-align:middle;cursor:pointer}
+#app .account-open-button b {min-width:0;max-width:100%;white-space:normal;overflow-wrap:anywhere}
+#app .account-open-button:hover {background:var(--ds-primary-soft);text-decoration:underline;text-underline-offset:3px}
+#app .receb-search-results {background:var(--ds-surface);border-color:var(--ds-border);color:var(--ds-text)}
+#app .receb-search-item {min-height:44px;color:var(--ds-text)}
+#app .receb-search-item small {color:var(--ds-muted)}
+#app .receb-search-item:hover,#app .receb-search-item:focus-visible {background:var(--ds-primary-soft)}
+#app .receb-toolbar [data-search-status] {display:block;margin-top:4px;font-size:12px;color:var(--ds-muted)}
+.modal-backdrop .receb-history-summary small {color:var(--ds-muted)}
+#recebModal .receb-remessa-title {background:var(--ds-surface-2);color:var(--ds-text);border:1px solid var(--ds-border);font-size:13px;line-height:1.4;flex-wrap:wrap}
+#recebModal .receb-remessa-title small {color:var(--ds-muted);font-size:12px}
+#recebModal .receb-import-preview {background:var(--ds-surface-2);color:var(--ds-text);border-color:var(--ds-border)}
+#recebModal .receb-import-preview b {color:var(--ds-text)}
+#app .invoice-card p {white-space:normal;text-overflow:clip;overflow-wrap:anywhere}
+#app .invoice-card {color:var(--ds-text);font-family:inherit}
+#app .invoice-eyebrow,#app .invoice-category,#app .invoice-has-response {color:var(--ds-primary)}
+#app .ailos-tabs [aria-selected=true] {background:var(--ds-primary-fill);color:var(--ds-on-primary);border-color:var(--ds-primary-fill)}
+#app .ailos-notice {background:var(--ds-info-bg);color:var(--ds-info);border-left-color:var(--ds-info)}
+#app .ailos-status {background:var(--ds-info-bg);color:var(--ds-info)}
+#app .ailos-error {color:var(--ds-danger)}
+#app .ailos-selected {border-color:var(--ds-border)}
+/* Keep every project field at tablet widths; the previous layout hid two. */
+@media(max-width:1050px) {
+ #app .erp-project-row {grid-template-columns:minmax(0,1.6fr) repeat(2,minmax(0,1fr))}
+ #app .erp-project-row>.erp-project-cell:nth-child(3),#app .erp-project-row>.erp-project-cell:nth-child(4) {display:block;min-width:0;overflow-wrap:anywhere}
+ #app .erp-project-row .actions {display:flex;flex-wrap:wrap;gap:8px;white-space:normal}
+}
+@media(max-width:740px),(pointer:coarse) {
+ #app .fin-navigation>.nav button {min-height:44px}
+ #app .account-open-button {min-height:44px}
+ #app .btn,.modal-backdrop .modal .btn,dialog.vehicle-dialog .btn,dialog.ailos-search-dialog .btn,dialog[data-planning-detail] .btn,#finAgentPanel .btn,
+ #app .icon-btn,.modal-backdrop .icon-btn,#app .segmented button,#app .register-tabs button,#app .dre-tabs button,#app .ailos-tabs button,#app .pp-tabs button,#app .cash-sort-button,#app .dre-detail-button {min-height:44px}
+ #app .btn.icon,.modal-backdrop .modal .btn.icon,#finAgentPanel .btn.icon {width:44px;height:44px;min-width:44px}
+ #app .icon-btn,.modal-backdrop .icon-btn {min-width:44px}
+}
+@media(max-width:740px) {
+ #app input:not([type=checkbox]):not([type=radio]),#app select,#app textarea,
+ .modal-backdrop input:not([type=checkbox]):not([type=radio]),.modal-backdrop select,.modal-backdrop textarea,
+ dialog.vehicle-dialog input:not([type=checkbox]):not([type=radio]),dialog.vehicle-dialog select,dialog.vehicle-dialog textarea,
+ dialog.ailos-search-dialog input,dialog[data-planning-detail] input,#finAgentPanel textarea {font-size:16px;min-height:44px;max-width:100%}
+ #app .topbar h2 {font-size:20px}
+ .modal-backdrop .modal-head,.modal-backdrop .modal-body,.modal-backdrop .modal-foot {padding-inline:14px}
+ .modal-backdrop .modal-head {gap:10px}
+ #app .pp-panel summary,#app .ailos-management summary {min-height:44px;align-content:center}
+ #app .fin-agent-kpi b {font-size:18px}
+}
+@media(prefers-reduced-motion:reduce) {
+ #app :is(button,input,select,textarea,.invoice-card,.receb-client-card),
+ .modal-backdrop :is(button,input,select,textarea,.receb-client-card),#finAgentPanel :is(button,input,select,textarea) {transition:none;scroll-behavior:auto}
+ #app .fin-agent-typing i,#app .fin-agent-kpis.is-loading .fin-agent-kpi,#finAgentPanel .fin-agent-typing i,#finAgentPanel .fin-agent-kpis.is-loading .fin-agent-kpi {animation:none}
+ #app .invoice-card:hover,.modal-backdrop .receb-client-card:hover {transform:none}
+}

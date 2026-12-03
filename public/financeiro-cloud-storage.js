@@ -524,7 +524,7 @@ function openConflicts(){
       actions.append(keep,drop);row.appendChild(actions);body.appendChild(row);
     }
     box.querySelector('[data-close]').onclick=close;
-    (box.querySelector('.fin-conflict-actions button')||box.querySelector('[data-close]'))?.focus?.();
+    (box.querySelector('.fin-conflict-actions button:not(:disabled)')||box.querySelector('[data-close]'))?.focus?.();
   };
   el.addEventListener('keydown',e=>{
     if(e.key==='Escape'){e.preventDefault();close();return}
@@ -840,7 +840,7 @@ function schedulePush(){clearTimeout(pushTimer);pushTimer=setTimeout(()=>{if(ini
 function editing(){
   try{
     if(typeof document==='undefined'||!document.querySelector)return false;
-    if(document.querySelector('.modal-backdrop'))return true;
+    if(document.querySelector('.modal-backdrop')||document.querySelector('dialog[open]'))return true;
     return !!document.activeElement?.matches?.('input,textarea,select,[contenteditable="true"]');
   }catch{return false}
 }

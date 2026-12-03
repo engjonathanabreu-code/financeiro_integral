@@ -8,7 +8,7 @@ const norm=v=>String(v??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim
 const uid=()=>crypto.randomUUID();
 function closeModal(){document.querySelector('#recebModal')?.remove()}
 function modal(title,body,saveText='Salvar'){
- closeModal();const d=document.createElement('div');d.id='recebModal';d.className='modal-backdrop';d.innerHTML=`<section class="modal"><header class="modal-head"><h3>${esc(title)}</h3><button class="btn icon ghost" data-close>×</button></header><div class="modal-body">${body}</div><footer class="modal-foot"><button class="btn ghost" data-close>Fechar</button><button class="btn" id="prefixAction">${esc(saveText)}</button></footer></section>`;document.body.appendChild(d);d.querySelectorAll('[data-close]').forEach(x=>x.onclick=closeModal);return d;
+ closeModal();const d=document.createElement('div');d.id='recebModal';d.className='modal-backdrop';d.innerHTML=`<section class="modal"><header class="modal-head"><h3>${esc(title)}</h3><button type="button" class="btn icon ghost" data-close aria-label="Fechar janela">×</button></header><div class="modal-body">${body}</div><footer class="modal-foot"><button type="button" class="btn ghost" data-close>Fechar</button><button type="button" class="btn" id="prefixAction">${esc(saveText)}</button></footer></section>`;document.body.appendChild(d);d.querySelectorAll('[data-close]').forEach(x=>x.onclick=closeModal);return d;
 }
 function cleanPrefix(v){return norm(v).replace(/[^A-Z]/g,'').slice(0,5)}
 async function openMunicipio(){

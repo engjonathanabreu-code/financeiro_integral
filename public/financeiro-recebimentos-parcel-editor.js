@@ -21,7 +21,7 @@ async function open(row){
  const d=document.createElement('div');
  d.id='recebParcelEditor';d.className='modal-backdrop';d.style.zIndex='10040';
  d.innerHTML=`<section class="modal"><header class="modal-head"><h3>Editar parcela #${Number(p.numero||0)}</h3>
-  <button class="btn icon ghost" data-close>×</button></header><div class="modal-body">
+  <button type="button" class="btn icon ghost" data-close aria-label="Fechar janela">×</button></header><div class="modal-body">
   <form id="recebParcelForm" class="form-grid">
   <div class="field"><label>Vencimento</label><input name="vencimento" type="date" value="${esc(p.vencimento||'')}" required></div>
   <div class="field"><label>Valor previsto</label><input name="valor_previsto" type="number" min="0" step="0.01" value="${Number(p.valor_previsto||0)}" required></div>
@@ -29,7 +29,7 @@ async function open(row){
   <div class="field"><label>Número da parcela</label><input name="numero" type="number" min="0" step="1" value="${Number(p.numero??1)}" required></div>
   <div class="field full"><div class="notice">Registre baixas no histórico ou na importação do relatório de pagamentos.</div></div>
   <div class="field full" id="recebParcelStatus"></div></form></div><footer class="modal-foot">
-  <button class="btn ghost" data-close>Cancelar</button><button class="btn" id="recebParcelSave">Salvar alterações</button></footer></section>`;
+  <button type="button" class="btn ghost" data-close>Cancelar</button><button type="button" class="btn" id="recebParcelSave">Salvar alterações</button></footer></section>`;
  document.body.appendChild(d);
  qa('[data-close]',d).forEach(b=>b.onclick=close);
  q('#recebParcelSave',d).onclick=async()=>{

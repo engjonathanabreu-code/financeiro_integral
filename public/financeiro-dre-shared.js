@@ -94,6 +94,26 @@ function dateKey(value){
   const key=text.slice(0,10),date=new Date(key+'T00:00:00Z');
   return Number.isFinite(+date)&&date.toISOString().slice(0,10)===key?key:'';
 }
+/* paidAt can contain either a civil date or a recorded instant. Only instants
+   with an explicit zone are converted; due dates and competencies use dateKey. */
+const paymentDateFormat=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Sao_Paulo',year:'numeric',month:'2-digit',day:'2-digit'});
+function paymentDate(value){
+  const raw=String(value??'').trim(),civil=dateKey(raw.slice(0,10));
+  if(!civil)return '';
+  if(/^\d{4}-\d{2}-\d{2}$/.test(raw))return civil;
+  const timestamp=/^\d{4}-\d{2}-\d{2}T(\d{2}):(\d{2})(?::(\d{2})(?:\.\d{1,9})?)?(Z|[+-]\d{2}:?\d{2})?$/i.exec(raw);
+  if(!timestamp||Number(timestamp[1])>23||Number(timestamp[2])>59||Number(timestamp[3]||0)>59)return '';
+  const zone=timestamp[4];
+  if(!zone)return civil;
+  if(zone.toUpperCase()!=='Z'){
+    const offset=zone.slice(1).replace(':','');
+    if(Number(offset.slice(0,2))>23||Number(offset.slice(2))>59)return '';
+  }
+  const instant=new Date(raw);
+  if(!Number.isFinite(+instant))return '';
+  const parts=Object.fromEntries(paymentDateFormat.formatToParts(instant).map(part=>[part.type,part.value]));
+  return dateKey([parts.year,parts.month,parts.day].join('-'));
+}
 const todayISO=()=>new Date().toLocaleDateString('en-CA',{timeZone:'America/Sao_Paulo'});
 const imported=row=>/extrato banc[aá]rio/i.test(String(row.source||''));
 const cancelled=status=>/^CANCELAD/.test(norm(status));
@@ -115,7 +135,17 @@ function cashMovements(data){
   const override=(row,key)=>({...row,...data.cashflowOverrides?.[key],id:row.id,_sourceKey:key,_derived:true});
   const paid=(data.accountPayments||[]).filter(row=>row.active!==false&&settled(row.status)).map(row=>{
     const master=masters.get(String(row.accountId));
-    return override({id:`a${row.id}`,date:dateKey(row.paidAt)||row.due,description:master?.name||'Conta paga',kind:master?.category||'Despesa fixa',sector:master?.sector,direction:'Saída',value:row.value,source:'Conta paga'},`account:${row.id}`);
+    const key=`account:${row.id}`,paymentDay=paymentDate(row.paidAt);
+    const original={id:`a${row.id}`,date:dateKey(row.paidAt)||row.due,description:master?.name||'Conta paga',kind:master?.category||'Despesa fixa',sector:master?.sector,direction:'Saída',value:row.value,source:'Conta paga'};
+    const movement=override({...original,date:paymentDay||row.due},key);
+    if(paymentDay&&paymentDay!==dateKey(row.paidAt)){
+      const legacy=override(original,key),legacyDate=dateKey(legacy.date);
+      if(legacyDate&&legacyDate!==dateKey(movement.date)){
+        movement._legacyDreKey=dreMovementKey({...legacy,date:legacyDate,value:Math.abs(cents(legacy.value))/100});
+        movement._legacyPaymentDreKey=movement._legacyDreKey;
+      }
+    }
+    return movement;
   });
   const budget=(data.budgetExpenses||[]).filter(row=>row.active!==false).map(row=>override({
     id:`b${row.id}`,date:row.date,description:row.description,kind:'Despesa variável',direction:'Saída',value:row.value,source:'Orçamento'
@@ -208,12 +238,17 @@ function registeredMovements(data){
   const links=bankLinks(rows);
   const derivedCounts=new Map();
   for(const row of rows.filter(row=>row._derived))derivedCounts.set(row._sourceKey,(derivedCounts.get(row._sourceKey)||0)+1);
-  return rows.flatMap(row=>{
+  const paymentAliases=new Map();
+  const result=rows.flatMap(row=>{
     if(!row._derived||derivedCounts.get(row._sourceKey)!==1)return [row];
     const candidates=links.get(row._sourceKey)||[];
-    if(candidates.length===1&&consistentBankMovement(candidates[0],row))return [];
+    if(candidates.length===1&&consistentBankMovement(candidates[0],row)){
+      if(row._legacyPaymentDreKey)paymentAliases.set(candidates[0],[dreMovementKey(row),row._legacyPaymentDreKey]);
+      return [];
+    }
     return [{...row,_reconciliationDivergent:candidates.length>0}];
   });
+  return result.map(row=>paymentAliases.has(row)?{...row,_reconciledPaymentDreKeys:paymentAliases.get(row)}:row);
 }
 
 function dreMovementKey(row){
@@ -221,7 +256,8 @@ function dreMovementKey(row){
 }
 
 function dreMovementLine(row,overrides={}){
-  const override=overrides[dreMovementKey(row)]||overrides[row._legacyDreKey];
+  const keys=[dreMovementKey(row),row._legacyDreKey,...(row._reconciledPaymentDreKeys||[])];
+  const override=keys.map(key=>overrides[key]).find(Boolean);
   return LINE[override]?override:classify(row);
 }
 
@@ -279,5 +315,5 @@ async function allPages(client,table,columns,filter=query=>query){
   }
 }
 
-return {LINES,LINE,GROUPS,LAYOUT,classify,classifyPlan,norm,cents,sumMoney,dateKey,todayISO,imported,cancelled,settled,dreMovementKey,dreMovementLine,cashMovements,registeredMovements,realizedMovements,declaredReceipts,referenceKey,parcelFaceValue,outstanding,openAccount,openERP,planAmounts,allPages};
+return {LINES,LINE,GROUPS,LAYOUT,classify,classifyPlan,norm,cents,sumMoney,dateKey,paymentDate,todayISO,imported,cancelled,settled,dreMovementKey,dreMovementLine,cashMovements,registeredMovements,realizedMovements,declaredReceipts,referenceKey,parcelFaceValue,outstanding,openAccount,openERP,planAmounts,allPages};
 });
