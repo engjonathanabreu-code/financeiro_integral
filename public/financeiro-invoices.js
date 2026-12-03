@@ -715,20 +715,24 @@ function scopeButtons(f){
   return `<div class="invoice-scopes" role="group" aria-label="Visualização das solicitações">${scopes.map(([value,label])=>`
     <button class="btn small ghost" type="button" data-invoice-scope="${value}" aria-pressed="${f.scope===value}">${label}</button>`).join('')}</div>`;
 }
-function card(item,today){
+function listRow(item,today){
   const {request:r,state:s}=item;
   const category=selectedValue(central.categories,s.categoryId),assignee=selectedValue(central.assignees,s.assigneeId)||s.assigneeName;
-  return `<article class="invoice-row" data-invoice-row="${E(r.id)}">
-    <button type="button" class="card invoice-card" data-invoice-id="${E(r.id)}">
-      <span class="invoice-category">${E(categoryLabel[r.category]||r.category)}</span>
-      <span class="badge ${statusClass(s.status)}">${E(s.status)}</span>
-      <strong>${E(r.title)}</strong><p>${E(r.description)}</p>
-      <div><span>${E(r.requesterName)}</span><span>${M(r.estimatedValue)}</span><span>Enviada em ${D(datePart(r.createdAt))}</span></div>
-      <div class="invoice-card-meta">${category?`<span>${E(category)}</span>`:''}${assignee?`<span>Responsável ${E(assignee)}</span>`:''}${s.priority&&s.priority!=='Normal'?`<span>Prioridade ${E(priorityLabels[s.priority]||s.priority)}</span>`:''}${late(item,today)?'<span class="badge danger">Atrasada</span>':''}</div>
-      ${s.review?.status==='pending'?'<small class="invoice-has-response">Pedido de revisão aguardando análise</small>':r.response?'<small class="invoice-has-response">Resposta disponível</small>':''}
+  return `<li class="invoice-row" data-invoice-row="${E(r.id)}">
+    <button type="button" class="invoice-card" data-invoice-id="${E(r.id)}">
+      <span class="invoice-request">
+        <strong class="invoice-title">${E(r.title)}</strong>
+        <span class="invoice-preview">${E(r.description)}</span>
+        <span class="invoice-card-meta"><span class="invoice-category">${E(categoryLabel[r.category]||r.category)}</span>${category?`<span>${E(category)}</span>`:''}</span>
+      </span>
+      <span class="invoice-requester"><span>${E(r.requesterName)}</span><small>Enviada em ${D(datePart(r.createdAt))}</small>${assignee?`<small>Responsável ${E(assignee)}</small>`:''}</span>
+      <span class="invoice-value"><small class="invoice-mobile-label">Valor</small><b>${M(r.estimatedValue)}</b></span>
+      <span class="invoice-state"><span class="badge ${statusClass(s.status)}">${E(s.status)}</span>${s.priority&&s.priority!=='Normal'?`<small>Prioridade ${E(priorityLabels[s.priority]||s.priority)}</small>`:''}${late(item,today)?'<span class="badge danger">Atrasada</span>':''}
+        ${s.review?.status==='pending'?'<small class="invoice-has-response">Pedido de revisão aguardando análise</small>':r.response?'<small class="invoice-has-response">Resposta disponível</small>':''}
+      </span>
     </button>
     <button type="button" class="btn ghost small invoice-menu-trigger" aria-haspopup="menu" aria-expanded="false" aria-label="Ações da solicitação ${E(r.title)}" data-invoice-menu-trigger="${E(r.id)}">⋯</button>
-  </article>`;
+  </li>`;
 }
 function reviewedElsewhere(item){
   const {reviewingBy,reviewingUntil}=item.state;
@@ -814,7 +818,7 @@ function drawResults(items,f){
   region.innerHTML=`<p class="muted invoice-count-context">${E(period)} · Indicadores calculados com os filtros atuais</p>
     <div class="invoice-metrics">${counts.map(([label,n])=>`<div class="card metric"><h3>${label}</h3><b>${n}</b></div>`).join('')}</div>
     <div class="invoice-summary" role="status">${scope.length} solicitação(ões) nesta lista</div>
-    <div class="invoice-list">${pageItems.map(item=>card(item,today)).join('')||`<div class="card empty invoice-empty"><b>${empty}</b></div>`}</div>
+    ${pageItems.length?`<div class="invoice-list-shell"><div class="invoice-list-head" aria-hidden="true"><span>Solicitação</span><span>Solicitante / envio</span><span>Valor</span><span>Situação</span><span>Ações</span></div><ul class="invoice-list" role="list" aria-label="Solicitações">${pageItems.map(item=>listRow(item,today)).join('')}</ul></div>`:`<div class="empty invoice-empty"><b>${empty}</b></div>`}
     ${totalPages>1?`<nav class="invoice-pagination" aria-label="Páginas das solicitações"><button type="button" class="btn ghost small" data-invoice-page="prev"${f.page===1?' disabled':''}>Anterior</button><span>Página ${f.page} de ${totalPages}</span><button type="button" class="btn ghost small" data-invoice-page="next"${f.page===totalPages?' disabled':''}>Próxima</button></nav>`:''}`;
   for(const [index,row] of qa('[data-invoice-row]',region).entries()){
     const item=pageItems[index],summary=q('[data-invoice-id]',row),trigger=q('[data-invoice-menu-trigger]',row);
