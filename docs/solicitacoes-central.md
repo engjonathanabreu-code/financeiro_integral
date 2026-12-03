@@ -2,6 +2,14 @@
 
 A central substitui a apresentação da aba Solicitações. A fonte dos pedidos e das decisões continua sendo `financeiro_estado_modulos.invoiceRequests`. A aprovação inicial continua usando a transação que cria Viagem, Orçamento ou Compra e Parcela. O conteúdo aprovado e seus vínculos ficam preservados no registro de origem.
 
+## Apresentação em lista
+
+As solicitações são exibidas em uma lista compacta, com uma por linha e colunas de assunto, solicitante/data de envio, valor, situação e ações. Tipo, categoria, responsável, prioridade, atraso e indicação de resposta/revisão continuam disponíveis quando presentes. A descrição tem uma prévia resumida na lista; o conteúdo completo permanece nos detalhes, acessíveis pelo botão da linha ou pelo menu de ações.
+
+Em telas menores, as informações se reorganizam dentro da mesma linha, sem cards individuais ou rolagem horizontal da lista. Busca, filtros, ordenação, paginação, atalhos de teclado e permissões conservam o comportamento existente. Esta alteração é apenas de apresentação e não depende de SQL, migrations ou mudanças no Supabase.
+
+Validação da apresentação em 03/12/2026: 27 testes Node de Solicitações e cinco suítes de navegador aprovados (lista, central completa, fluxo legado por setor, confirmação e refinamentos visuais). A lista foi conferida em 390, 768, 1.024 e 1.440 px, em temas claro/escuro, com dados sintéticos e rede externa interceptada. As dez chamadas de transporte e seus argumentos do módulo permaneceram iguais. As capturas e os logs ficam em `output/solicitacoes-lista-20261203/`, fora do commit. A mudança está preparada na branch `codex/solicitacoes-em-lista-20261203`; este registro não afirma publicação em produção.
+
 ## Permissões e estados
 
 | Perfil e situação | Ações disponíveis |

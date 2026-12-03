@@ -3,7 +3,7 @@ const path = require('node:path');
 const { chromium } = require('playwright');
 const root = path.join(__dirname, '..');
 const requested = process.argv.slice(2);
-const suites = requested.length ? requested : ['solicitacoes-confirmacao', 'recebimentos-importacao', 'menu-lateral-financeiro', 'ui-melhorias', 'melhorias-integradas', 'helpers-revisao-20261203', 'modulos-apresentacao', 'ui-refinements', 'navigation-refinements', 'cloud-dialogs', 'dre-payment-date'];
+const suites = requested.length ? requested : ['solicitacoes-confirmacao', 'solicitacoes-lista', 'recebimentos-importacao', 'menu-lateral-financeiro', 'ui-melhorias', 'melhorias-integradas', 'helpers-revisao-20261203', 'modulos-apresentacao', 'ui-refinements', 'navigation-refinements', 'cloud-dialogs', 'dre-payment-date'];
 for (const suite of suites) {
   if (!/^[a-z0-9-]+$/.test(suite)) throw new Error('Nome inválido de suite de navegador');
   const result = spawnSync(process.execPath, ['--require', path.join(__dirname, 'offline-only.cjs'), path.join(root, 'tests/browser', suite + '.cjs')], {
