@@ -110,6 +110,14 @@ async function fixture(browser) {
     await page.locator('#robustStatus').getByText(/Corrija os inválidos/).waitFor();
     assert.equal(await submit.isDisabled(), true);
     assert.equal(await page.evaluate(() => writes.length), 0, 'prévia inválida não grava');
+    await file.setInputFiles({ name: 'TST01-brasileiro.csv', mimeType: 'text/csv', buffer: Buffer.from(
+      '\ufeffCOD;NOME;INICIO;FIM;VALOR PARCELA\r\n"TST01_0002";"Cliente CSV";"05/12/2026";"05/01/2027";"1.234,56"'
+    ) });
+    await page.locator('#robustStatus').getByText('Conferência pronta.', { exact: false }).waitFor();
+    assert.match(await page.locator('#robustPreview').innerText(), /1 novos · 0 repetidos · 0 divergentes · 0 inválidos/);
+    assert.match(await page.locator('#robustPreview').innerText(), /2 parcelas; total R\$\s*2\.469,12/);
+    assert.match(await page.locator('#robustPreview').innerText(), /2026-12-15/);
+    assert.equal(await page.evaluate(() => writes.length), 0, 'CSV brasileiro não grava durante a prévia');
     const valid = spreadsheet([
       ['TST01_0001', 'Cliente Existente', '15/12/2026', '15/12/2026', '100,00'],
       ['TST01_0002', 'Cliente Novo', '15/12/2026', '15/01/2027', '1.234,56']
