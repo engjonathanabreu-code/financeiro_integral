@@ -469,9 +469,10 @@ function fmtSigned(v){return v<0?`(${N(-v)})`:N(v)}
 function pct(v,base){return base?`${(v/base*100).toFixed(1).replace('.',',')}%`:'—'}
 function monthName(m){return `${MONTHS[+m.slice(5)-1]}/${m.slice(0,4)}`}
 function cellHtml(v,line,m,has,kind){
-  const attrs=line?`data-dre-line="${line}" data-dre-month="${m}" data-dre-kind="${kind}"`:'';
-  if(!has)return `<td class="empty${line?' dre-cell':''}" ${attrs}>—</td>`;
-  return `<td class="${v<0?'neg':''}${line?' dre-cell':''}" ${attrs}>${fmtSigned(v)}</td>`;
+  const value=has?fmtSigned(v):'—';
+  const period=m==='all'?String(year):m==='period'?'período selecionado':monthName(m);
+  const detail=line?`<button type="button" class="dre-detail-button" data-dre-line="${line}" data-dre-month="${m}" data-dre-kind="${kind}" aria-label="Detalhar ${E(LINE[line]?.label||line)}, ${kind==='prev'?'previsto':kind==='comp'?'comparação':'realizado'}, ${E(period)}">${value}</button>`:value;
+  return `<td class="${has?(v<0?'neg':''):'empty'}${line?' dre-cell':''}">${detail}</td>`;
 }
 
 async function render(){
@@ -480,14 +481,14 @@ async function render(){
   const owner=actor();
   try{title('DRE')}catch{const t=q('#title');if(t)t.textContent='DRE'}
   const c=q('#content');if(!c)return;ensureStyle();
-  if(!recState.loaded||recState.owner!==owner){c.innerHTML='<div class="notice">Carregando DRE…</div>';await loadRecebimentos()}
+  if(!recState.loaded||recState.owner!==owner){c.innerHTML='<div class="notice" role="status" aria-live="polite">Carregando DRE…</div>';await loadRecebimentos()}
   if(actor()===owner&&(!ticket||window.IntegralFinanceRouter.isCurrent(ticket))&&q('#title')?.textContent==='DRE')draw();
 }
 
 function toolbar(extra=''){
   const years=[...new Set([year-1,year,year+1,new Date().getFullYear()])].sort();
-  return `<div class="dre-tabs" role="tablist">${TABS.map(([id,l])=>`<button type="button" role="tab" data-dre-tab="${id}" aria-selected="${tab===id}">${l}</button>`).join('')}</div>
-  <div class="toolbar"><div class="left"><label class="muted" for="dreYear">Exercício</label><select id="dreYear" style="width:auto">${years.map(y=>`<option ${y===year?'selected':''}>${y}</option>`).join('')}</select>${extra}</div><div class="right"><button class="btn secondary" id="dreReload">Atualizar Recebimentos</button><button class="btn" id="dreExport">Exportar Excel</button></div></div>`;
+  return `<div class="dre-tabs" role="tablist" aria-label="Visões da DRE">${TABS.map(([id,l])=>`<button type="button" role="tab" data-dre-tab="${id}" aria-selected="${tab===id}">${l}</button>`).join('')}</div>
+  <div class="toolbar"><div class="left"><label class="muted" for="dreYear">Exercício</label><select id="dreYear" style="width:auto">${years.map(y=>`<option ${y===year?'selected':''}>${y}</option>`).join('')}</select>${extra}</div><div class="right"><button type="button" class="btn secondary" id="dreReload">Atualizar Recebimentos</button><button type="button" class="btn" id="dreExport">Exportar Excel</button></div></div>`;
 }
 function bindCommon(){
   qa('[data-dre-tab]').forEach(b=>b.onclick=()=>{tab=b.dataset.dreTab;try{localStorage.setItem('integralDreTab',tab)}catch{}draw()});
@@ -515,13 +516,13 @@ function drawStatement(c,kind){
   /* Oculta os meses iniciais sem movimentação; os totais continuam sobre o ano todo. */
   const first=months.findIndex(m=>has.has(m)||rec[m].expected),vis=first>0?months.slice(first):months;
   const seeds=seedMonths(kind);
-  const header=`<tr><th>${kind==='prev'?'Previsto':'Realizado'} ${year}</th>${vis.map(m=>{const i=+m.slice(5)-1,src=monthSource(m,kind);return `<th>${MONTHS[i]}${seeds.has(m)?`<span class="dre-src"><select data-dre-src="${m}" data-dre-src-kind="${kind}" title="Fonte do mês"><option value="planilha" ${src==='planilha'?'selected':''}>Planilha</option><option value="sistema" ${src==='sistema'?'selected':''}>Sistema</option></select></span>`:has.has(m)?`<span class="dre-src">${kind==='prev'?'Planejamento':'Sistema'}</span>`:''}</th>`}).join('')}<th class="col-total">Total</th><th>AV %</th></tr>`;
+  const header=`<tr><th>${kind==='prev'?'Previsto':'Realizado'} ${year}</th>${vis.map(m=>{const i=+m.slice(5)-1,src=monthSource(m,kind);return `<th>${MONTHS[i]}${seeds.has(m)?`<span class="dre-src"><select aria-label="Fonte ${kind==='prev'?'prevista':'realizada'} de ${monthName(m)}" data-dre-src="${m}" data-dre-src-kind="${kind}" title="Fonte do mês"><option value="planilha" ${src==='planilha'?'selected':''}>Planilha</option><option value="sistema" ${src==='sistema'?'selected':''}>Sistema</option></select></span>`:has.has(m)?`<span class="dre-src">${kind==='prev'?'Planejamento':'Sistema'}</span>`:''}</th>`}).join('')}<th class="col-total">Total</th><th>AV %</th></tr>`;
   let body='';
   LAYOUT.forEach(row=>{
     if(row.group){
       const g=row.group;
       body+=`<tr class="dre-group"><td>${GROUPS[g]}</td>${vis.map(m=>cellHtml(groupSum(g,m),null,m,has.has(m),kind)).join('')}<td class="col-total ${groupTotal(g)<0?'neg':''}">${fmtSigned(groupTotal(g))}</td><td>${av(groupTotal(g))}</td></tr>`;
-      LINES.filter(l=>l.group===g).forEach(l=>{const t=totalOf(l.id);body+=`<tr class="dre-line"><td>${E(l.label)}</td>${vis.map(m=>cellHtml(byLine[l.id][m],l.id,m,has.has(m),kind)).join('')}<td class="col-total dre-cell ${t<0?'neg':''}" data-dre-line="${l.id}" data-dre-month="all" data-dre-kind="${kind}">${fmtSigned(t)}</td><td>${av(t)}</td></tr>`});
+      LINES.filter(l=>l.group===g).forEach(l=>{const t=totalOf(l.id);body+=`<tr class="dre-line"><td>${E(l.label)}</td>${vis.map(m=>cellHtml(byLine[l.id][m],l.id,m,has.has(m),kind)).join('')}${cellHtml(t,l.id,'all',true,kind).replace('<td class="','<td class="col-total ')}<td>${av(t)}</td></tr>`});
     }else{
       const t=sumGroups(row.groups);
       body+=`<tr class="dre-total ${row.strong?'strong':''}"><td>${row.label}</td>${vis.map(m=>cellHtml(sumGroups(row.groups,m),null,m,has.has(m),kind)).join('')}<td class="col-total ${t<0?'neg':''}">${fmtSigned(t)}</td><td>${av(t)}</td></tr>`;
@@ -573,7 +574,7 @@ function drawComparison(c){
   const lineVal=(X,l)=>period.reduce((s,m)=>s+X.byLine[l][m],0);
   const groupVal=(X,g)=>period.reduce((s,m)=>s+X.groupSum(g,m),0);
   const groupsVal=(X,gs)=>gs.reduce((s,g)=>s+groupVal(X,g),0);
-  const row=(cls,label,p,r,attrs='')=>{const st=varianceStatus(p,r),dv=r-p;return `<tr class="${cls}${st.furo&&cls==='dre-line'?' dre-furo':''}"><td>${label}</td><td class="${p<0?'neg':''}">${fmtSigned(p)}</td><td class="${r<0?'neg':''} ${attrs?'dre-cell':''}" ${attrs}>${fmtSigned(r)}</td><td class="${st.cls}">${dv>0?'+':''}${fmtSigned(dv)}</td><td class="${st.cls}">${varPct(dv,p)}</td><td class="dre-status">${cls==='dre-margin'?'':st.label}</td></tr>`};
+  const row=(cls,label,p,r,attrs='')=>{const st=varianceStatus(p,r),dv=r-p;return `<tr class="${cls}${st.furo&&cls==='dre-line'?' dre-furo':''}"><td>${label}</td><td class="${p<0?'neg':''}">${fmtSigned(p)}</td><td class="${r<0?'neg':''} ${attrs?'dre-cell':''}">${attrs?`<button type="button" class="dre-detail-button" ${attrs} aria-label="Detalhar ${label} na comparação">${fmtSigned(r)}</button>`:fmtSigned(r)}</td><td class="${st.cls}">${dv>0?'+':''}${fmtSigned(dv)}</td><td class="${st.cls}">${varPct(dv,p)}</td><td class="dre-status">${cls==='dre-margin'?'':st.label}</td></tr>`};
   const monthArg=period.length===1?period[0]:'period';
   let body='';
   LAYOUT.forEach(r=>{
@@ -603,7 +604,7 @@ function drawComparison(c){
 
 function itemsTable(items){
   const opts=sel=>LINES.map(o=>`<option value="${o.id}" ${o.id===sel?'selected':''}>${E(o.label)}</option>`).join('');
-  return `<div class="table-wrap"><table class="table"><thead><tr><th>Mês</th><th>Descrição</th><th>Origem</th><th style="text-align:right">Valor</th><th>Linha da DRE</th></tr></thead><tbody>${items.map(x=>`<tr><td>${x.month.split('-').reverse().join('/')}</td><td><b>${E(x.label)}</b>${x.kind?`<small class="muted" style="display:block">${E(x.kind)}</small>`:''}${x.reclassified?'<small class="muted" style="display:block">Reclassificado manualmente</small>':''}</td><td><small>${E(x.origin)}</small></td><td style="text-align:right;white-space:nowrap">${M(x.value)}</td><td><select data-dre-reclass="${E(x.key)}" data-dre-auto="${x.auto}">${opts(x.line)}</select></td></tr>`).join('')||'<tr><td colspan="5"><div class="empty">Sem lançamentos.</div></td></tr>'}</tbody></table></div>`;
+  return `<div class="table-wrap"><table class="table"><thead><tr><th>Mês</th><th>Descrição</th><th>Origem</th><th style="text-align:right">Valor</th><th>Linha da DRE</th></tr></thead><tbody>${items.map(x=>`<tr><td>${x.month.split('-').reverse().join('/')}</td><td><b>${E(x.label)}</b>${x.kind?`<small class="muted" style="display:block">${E(x.kind)}</small>`:''}${x.reclassified?'<small class="muted" style="display:block">Reclassificado manualmente</small>':''}</td><td><small>${E(x.origin)}</small></td><td style="text-align:right;white-space:nowrap">${M(x.value)}</td><td><select aria-label="Linha da DRE para ${E(x.label)}" data-dre-reclass="${E(x.key)}" data-dre-auto="${x.auto}">${opts(x.line)}</select></td></tr>`).join('')||'<tr><td colspan="5"><div class="empty">Sem lançamentos.</div></td></tr>'}</tbody></table></div>`;
 }
 
 function details(lineId,month,kind){
@@ -627,7 +628,7 @@ function details(lineId,month,kind){
   const head=`${E(l.label)} — ${when}${kind==='prev'?' (previsto)':kind==='comp'?' (previsto × realizado)':''}`;
   let x;
   if(typeof v2modal==='function'){x=v2modal(head,html)}
-  else{x=document.createElement('div');x.className='modal-backdrop';x.innerHTML=`<div class="modal"><div class="modal-head"><h3>${head}</h3><button class="btn ghost small" data-dre-close>Fechar</button></div>${html}</div>`;document.body.appendChild(x);x.querySelector('[data-dre-close]').onclick=()=>x.remove()}
+  else{x=document.createElement('div');x.className='modal-backdrop';x.innerHTML=`<div class="modal"><div class="modal-head"><h3>${head}</h3><button type="button" class="btn ghost small" data-dre-close>Fechar</button></div>${html}</div>`;document.body.appendChild(x);x.querySelector('[data-dre-close]').onclick=()=>x.remove()}
   const m=x.querySelector('.modal');if(m)m.style.width='min(980px,96vw)';
   qa('[data-dre-reclass]',x).forEach(s=>s.onchange=()=>{const d=ensure();if(s.value===s.dataset.dreAuto)delete d.dreOverrides[s.dataset.dreReclass];else d.dreOverrides[s.dataset.dreReclass]=s.value;persist();draw()});
 }

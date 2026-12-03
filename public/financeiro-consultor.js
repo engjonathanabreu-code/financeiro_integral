@@ -111,7 +111,7 @@ function paint(root){
  root.querySelectorAll('[data-agent-pdf]').forEach(b=>b.onclick=()=>pdfFor(+b.dataset.agentPdf,root));
  root.querySelectorAll('[data-agent-chart-menu]').forEach(b=>b.onclick=()=>{const m=state.messages[+b.dataset.agentChartMenu];if(m){m.chartMenu=!m.chartMenu;paintAll()}});
  root.querySelectorAll('[data-agent-chart]').forEach(b=>b.onclick=()=>{const [i,id]=b.dataset.agentChart.split(':'),m=state.messages[+i];if(!m)return;m.graficos=[...(m.graficos||[]),id];m.chartMenu=false;paintAll()});
- root.querySelectorAll('[data-agent-copy]').forEach(b=>b.onclick=()=>{const m=state.messages[+b.dataset.agentCopy];navigator.clipboard?.writeText(stripCharts(m.content)).then(()=>{b.textContent='Copiado';setTimeout(()=>b.textContent='Copiar',1500)}).catch(()=>{})});
+ root.querySelectorAll('[data-agent-copy]').forEach(b=>b.onclick=async()=>{const m=state.messages[+b.dataset.agentCopy];try{if(!navigator.clipboard?.writeText)throw Error('Cópia indisponível');await navigator.clipboard.writeText(stripCharts(m.content));b.textContent='Copiado';setTimeout(()=>b.textContent='Copiar',1500)}catch{setStatus(root,'Não foi possível copiar. Selecione o texto da análise e copie manualmente.')}});
 }
 const paintAll=()=>document.querySelectorAll('.fin-agent-chat').forEach(paint);
 const setStatus=(root,t)=>{const s=root.querySelector('.fin-agent-form [role=status]');if(s)s.textContent=t||''};
@@ -199,13 +199,13 @@ function bind(root){
 }
 let lastFocus=null;
 function close(){q('#finAgentPanel')?.remove();q('#finAgentFloat')?.setAttribute('aria-expanded','false');lastFocus?.focus()}
-function open(){if(!adm())return;if(q('#finAgentPanel'))return close();lastFocus=document.activeElement;const panel=document.createElement('aside');panel.id='finAgentPanel';panel.setAttribute('role','dialog');panel.setAttribute('aria-label','Agente Financeiro');panel.innerHTML='<header><h2>Agente Financeiro</h2><button class="btn ghost" id="finAgentClose" aria-label="Fechar painel">Fechar</button></header>'+markup();document.body.append(panel);q('#finAgentFloat')?.setAttribute('aria-expanded','true');q('#finAgentClose').onclick=close;bind(panel);panel.querySelector('textarea').focus()}
+function open(){if(!adm())return;if(q('#finAgentPanel'))return close();lastFocus=document.activeElement;const panel=document.createElement('aside');panel.id='finAgentPanel';panel.setAttribute('role','dialog');panel.setAttribute('aria-label','Agente Financeiro');panel.innerHTML='<header><h2>Agente Financeiro</h2><button type="button" class="btn ghost" id="finAgentClose" aria-label="Fechar painel">Fechar</button></header>'+markup();document.body.append(panel);q('#finAgentFloat')?.setAttribute('aria-expanded','true');q('#finAgentClose').onclick=close;bind(panel);panel.querySelector('textarea').focus()}
 function page(){if(!adm())return;close();title('Agente Financeiro');q('#content').innerHTML=markup();bind(q('#content'))}
 function reconcile(){
  const owner=adm()?String(user.erpId||user.email||user.name):null;if(owner!==state.owner){state.controller?.abort();state.owner=owner;state.messages=[];state.report=null;state.baseKey='';state.busy=false;close()}
  if(!adm()){q('#finAgentFloat')?.remove();document.querySelectorAll('[data-view="financialAgent"]').forEach(b=>b.remove());q('#content .fin-agent-chat')?.remove();return}
  const nav=q('.sidebar > .nav')||q('.nav'),boletos=nav?.querySelector('[data-view="boletos"]');
- if(nav&&!nav.querySelector('[data-view="financialAgent"]')){const b=document.createElement('button');b.dataset.view='financialAgent';b.dataset.finIcon='bot';b.textContent='Agente Financeiro';boletos?boletos.after(b):nav.append(b)}
+ if(nav&&!nav.querySelector('[data-view="financialAgent"]')){const b=document.createElement('button');b.type='button';b.dataset.view='financialAgent';b.dataset.finIcon='bot';b.textContent='Agente Financeiro';boletos?boletos.after(b):nav.append(b)}
  if(!q('#finAgentFloat')){const b=document.createElement('button');b.id='finAgentFloat';b.type='button';b.title='Agente Financeiro';b.setAttribute('aria-label','Abrir Agente Financeiro');b.setAttribute('aria-controls','finAgentPanel');b.setAttribute('aria-expanded','false');b.innerHTML=robot;b.onclick=open;document.body.append(b)}
 }
 const baseRender=render;render=function(){if(typeof view!=='undefined'&&view==='financialAgent'){if(adm())return page();return documents()}return baseRender.apply(this,arguments)};window.render=render;

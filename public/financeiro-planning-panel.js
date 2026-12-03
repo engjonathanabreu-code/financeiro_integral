@@ -285,7 +285,7 @@
     const cells=engine.grouped(visible,'day',appliedPhase(state.phase));
     const dayMap=new Map(cells.map(row=>[row.key,row]));
     const picked=dayMap.get(state.picked);
-    return `<section class="card pp-calendar"><div class="pp-head"><div><button class="btn ghost small" data-pp-month="-1" aria-label="Mês anterior">‹</button> <h3>${dateLabel(state.calendarMonth)}</h3> <button class="btn ghost small" data-pp-month="1" aria-label="Próximo mês">›</button></div>${phaseSelector()}</div>
+    return `<section class="card pp-calendar"><div class="pp-head"><div><button type="button" class="btn ghost small" data-pp-month="-1" aria-label="Mês anterior">‹</button> <h3>${dateLabel(state.calendarMonth)}</h3> <button type="button" class="btn ghost small" data-pp-month="1" aria-label="Próximo mês">›</button></div>${phaseSelector()}</div>
     <div class="pp-calendar-grid">${['Seg','Ter','Qua','Qui','Sex','Sáb','Dom'].map(day=>`<b>${day}</b>`).join('')}${'<span></span>'.repeat(offset)}
     ${Array.from({length:last},(_,index)=>{
       const day=state.calendarMonth+'-'+String(index+1).padStart(2,'0');
@@ -335,7 +335,7 @@
       }).join('')}</tbody></table></div>
       <h4>${escape(selected.name)}</h4><p>Entradas ${selected.incoming}% e ajuste de ${selected.incomingDelay} dias. Saídas ${selected.outgoing}% e ajuste de ${selected.outgoingDelay} dias.${selected.extraAmount?` Inclui ${selected.extraMonths} ocorrência(s) hipotética(s) de ${money(selected.extraAmount)}.`:''}</p>
       <p>Eventos no recorte ${projected.length}. ${engine.totals(projected,'open').net<0?'O cenário tem movimentação líquida negativa no período.':'A projeção mostra a movimentação líquida do recorte.'}</p>
-      ${state.scenarios.some(item=>item.id===selected.id)?`<button class="btn ghost small" data-pp-action="edit-scenario">Editar</button> <button class="btn ghost small" data-pp-action="archive-scenario">Arquivar</button>`:''}
+      ${state.scenarios.some(item=>item.id===selected.id)?`<button type="button" class="btn ghost small" data-pp-action="edit-scenario">Editar</button> <button type="button" class="btn ghost small" data-pp-action="archive-scenario">Arquivar</button>`:''}
       <div class="pp-export"><button type="button" class="btn ghost small" data-pp-sim-export="csv">Exportar cenário em CSV</button>
       <button type="button" class="btn ghost small" data-pp-sim-export="xlsx">Exportar cenário em Excel</button></div>
       ${state.openEditor?scenarioEditor(state.openEditor):''}
@@ -478,9 +478,9 @@
     const knownScope=criteria.scope==='operational'?Boolean(state.response||scopeRows.length):Boolean(scopeRows.length);
     const dispositions={summary:()=>overview(rows,prior),entries:()=>entries(rows),calendar:()=>calendar(rows),scenarios:()=>scenarios(data.rows)};
     host.innerHTML=`<div class="pp-toolbar"><p>Compare vencimentos, registros e projeções das fontes autorizadas.</p><div>
-      <button class="btn ghost" data-pp-action="projection">← Projeção mensal</button>
-      <button class="btn ghost" data-pp-action="manual">Gerenciar previsões</button>
-      <button class="btn ghost" data-pp-action="reload"${state.loading?' disabled':''}>Atualizar dados</button>
+      <button type="button" class="btn ghost" data-pp-action="projection">← Projeção mensal</button>
+      <button type="button" class="btn ghost" data-pp-action="manual">Gerenciar previsões</button>
+      <button type="button" class="btn ghost" data-pp-action="reload"${state.loading?' disabled':''}>Atualizar dados</button>
     </div></div>
     ${filters(scopeRows)}
     ${state.notice?notice(state.notice):''}

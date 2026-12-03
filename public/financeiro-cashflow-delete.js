@@ -31,7 +31,7 @@ function install(){
     const cell=edit?.closest('td')||tr.lastElementChild;if(!cell)return;
     cell.style.whiteSpace='nowrap';
     const b=document.createElement('button');
-    b.className='icon-btn';b.dataset.cashDelete=key;b.title='Arquivar';b.setAttribute('aria-label','Arquivar lançamento');b.textContent='🗑';b.style.marginLeft='6px';
+    b.type='button';b.className='icon-btn';b.dataset.cashDelete=key;b.title='Arquivar';b.setAttribute('aria-label','Arquivar lançamento '+(rowByKey(key)?.description||'sem descrição'));b.textContent='🗑';b.style.marginLeft='6px';
     b.onclick=e=>{e.preventDefault();e.stopPropagation();del(key)};
     cell.appendChild(b);
   });

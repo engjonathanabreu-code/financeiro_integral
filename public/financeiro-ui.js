@@ -2,7 +2,9 @@
 (function(root){
 'use strict';
 const dialogs=new Map();let nextId=0;
-const focusable=dialog=>[...dialog.querySelectorAll('button:not(:disabled),a[href],input:not(:disabled),select:not(:disabled),textarea:not(:disabled),[tabindex="0"]')].filter(el=>!el.hidden&&el.getClientRects().length);
+const focusable=dialog=>[...dialog.querySelectorAll('button,a[href],input,select,textarea,[tabindex]')]
+ .filter(el=>el.tabIndex>=0&&!el.matches(':disabled')&&!el.hidden&&!el.closest('[inert]')&&el.getClientRects().length&&!['hidden','collapse'].includes(getComputedStyle(el).visibility))
+ .sort((a,b)=>(a.tabIndex>0?a.tabIndex:Number.MAX_SAFE_INTEGER)-(b.tabIndex>0?b.tabIndex:Number.MAX_SAFE_INTEGER));
 function setupDialog(backdrop,{trigger=document.activeElement,title,onClose,beforeClose}={}){
  if(!backdrop||dialogs.has(backdrop))return dialogs.get(backdrop);
  const dialog=backdrop.querySelector('.modal')||backdrop;
@@ -13,7 +15,14 @@ function setupDialog(backdrop,{trigger=document.activeElement,title,onClose,befo
  dialog.querySelectorAll('button').forEach(button=>{if(button.textContent.trim()==='×'&&!button.hasAttribute('aria-label'))button.setAttribute('aria-label','Fechar')});
  dialog.querySelectorAll('label').forEach(label=>{const field=label.nextElementSibling;if(!label.htmlFor&&field?.matches('input,select,textarea')){if(!field.id)field.id='integral-field-'+(++nextId);label.htmlFor=field.id}});
  let disposed=false;
- function dispose(){if(disposed)return;disposed=true;dialogs.delete(backdrop);if(trigger?.isConnected)trigger.focus()}
+ function dispose(){
+  if(disposed)return;disposed=true;
+  const wasTop=[...dialogs.keys()].at(-1)===backdrop;dialogs.delete(backdrop);
+  if(!wasTop)return;
+  const top=[...dialogs.keys()].filter(el=>el.isConnected).at(-1),remaining=top&&(top.querySelector('.modal')||top);
+  if(trigger?.isConnected&&(!remaining||remaining.contains(trigger)))trigger.focus();
+  else if(remaining&&!remaining.contains(document.activeElement))(focusable(remaining)[0]||remaining).focus();
+ }
  function close(){if(beforeClose?.()===false)return false;backdrop.remove();dispose();onClose?.();return true}
  backdrop.addEventListener('click',event=>{if(event.target.closest('[data-close],[data-history-close],[data-pclose],[data-muni-close],[data-future-close]')&&beforeClose?.()===false){event.preventDefault();event.stopImmediatePropagation()}},true);
  const api={close,dispose};dialogs.set(backdrop,api);

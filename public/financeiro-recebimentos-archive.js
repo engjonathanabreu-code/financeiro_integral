@@ -76,7 +76,7 @@ sb.auth.onAuthStateChange?.((_event,session)=>{
 function archivedModal(body){
  closeArchivedModal();
  const d=document.createElement('div');d.id='recebArchivedModal';d.className='modal-backdrop';d.style.zIndex='10030';
- d.innerHTML=`<section class="modal"><header class="modal-head"><h3>Arquivados</h3><button class="btn icon ghost" data-close>×</button></header><div class="modal-body">${body}</div><footer class="modal-foot"><button class="btn ghost" data-close>Fechar</button></footer></section>`;
+ d.innerHTML=`<section class="modal"><header class="modal-head"><h3>Arquivados</h3><button type="button" class="btn icon ghost" data-close aria-label="Fechar janela">×</button></header><div class="modal-body">${body}</div><footer class="modal-foot"><button type="button" class="btn ghost" data-close>Fechar</button></footer></section>`;
  document.body.appendChild(d);d.querySelectorAll('[data-close]').forEach(x=>x.onclick=closeArchivedModal);return d;
 }
 async function sessionUser(){
@@ -111,9 +111,9 @@ async function openArchived(button){
 }
 function renderArchived(municipios,clientes,parcelas){
  const section=(title,rows)=>`<h4 style="margin:16px 0 6px">${esc(title)}</h4><div class="receb-archived-list">${rows||'<div class="muted">Nenhum registro arquivado.</div>'}</div>`;
- const muniRows=municipios.map(x=>`<div class="receb-archived-row" data-row><span><b>${esc(x.nome)}</b><small>${esc(x.uf||'')}</small></span><button class="btn small" data-unarchive-muni="${x.id}">Reativar</button></div>`).join('');
- const clienteRows=clientes.map(x=>`<div class="receb-archived-row" data-row><span><b>${esc(x.nome)}</b><small>${esc(x.codigo||x.cpf_cnpj||'')} · ${esc(x.fin_receb_municipios?.nome||'')}</small></span><button class="btn small" data-unarchive-cliente="${x.id}">Reativar</button></div>`).join('');
- const parcelaRows=parcelas.map(x=>`<div class="receb-archived-row" data-row><span><b>${esc(x.fin_receb_clientes?.nome||'Cliente')}</b><small>Parcela #${x.numero} · Vencimento ${br(x.vencimento)} · ${money(x.valor_previsto)}</small></span><button class="btn small" data-unarchive-parcela="${x.id}">Reativar</button></div>`).join('');
+ const muniRows=municipios.map(x=>`<div class="receb-archived-row" data-row><span><b>${esc(x.nome)}</b><small>${esc(x.uf||'')}</small></span><button type="button" class="btn small" data-unarchive-muni="${x.id}">Reativar</button></div>`).join('');
+ const clienteRows=clientes.map(x=>`<div class="receb-archived-row" data-row><span><b>${esc(x.nome)}</b><small>${esc(x.codigo||x.cpf_cnpj||'')} · ${esc(x.fin_receb_municipios?.nome||'')}</small></span><button type="button" class="btn small" data-unarchive-cliente="${x.id}">Reativar</button></div>`).join('');
+ const parcelaRows=parcelas.map(x=>`<div class="receb-archived-row" data-row><span><b>${esc(x.fin_receb_clientes?.nome||'Cliente')}</b><small>Parcela #${x.numero} · Vencimento ${br(x.vencimento)} · ${money(x.valor_previsto)}</small></span><button type="button" class="btn small" data-unarchive-parcela="${x.id}">Reativar</button></div>`).join('');
  const d=archivedModal(section('Municípios',muniRows)+section('Clientes',clienteRows)+section('Parcelas',parcelaRows));
  d.querySelectorAll('[data-unarchive-muni]').forEach(b=>b.onclick=async()=>{b.disabled=true;if(await setAtivo('fin_receb_municipios',b.dataset.unarchiveMuni,true)){await reloadReceivables();b.closest('[data-row]').remove()}});
  d.querySelectorAll('[data-unarchive-cliente]').forEach(b=>b.onclick=async()=>{b.disabled=true;if(await setAtivo('fin_receb_clientes',b.dataset.unarchiveCliente,true)){await reloadReceivables();b.closest('[data-row]').remove()}});

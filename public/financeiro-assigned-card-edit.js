@@ -41,7 +41,7 @@ function editBudgetExpense(budget,expense){
     <div class="field"><label>Descrição do gasto</label><input name="description" value="${safe(expense.description||'')}" required></div>
     <div class="field"><label>Origem</label><input name="origin" value="${safe(expense.origin||'')}"></div>
     <div class="field full"><small class="muted">O comprovante já enviado é preservado. Para substituí-lo, use o fluxo de envio do próprio card.</small></div>
-  </div></div><div class="modal-foot"><button class="btn">Salvar alterações</button></div></form>`);
+  </div></div><div class="modal-foot"><button type="submit" class="btn">Salvar alterações</button></div></form>`);
   if(!x)return;
   const f=x.querySelector('#assignedExpenseEdit');
   f.onsubmit=e=>{
@@ -65,7 +65,7 @@ function editTrip(trip){
     <div class="field"><label>Setor</label><input name="sector" value="${safe(trip.sector||'')}"></div>
     <div class="field full"><label>Objetivo</label><input name="objective" value="${safe(trip.objective||'')}"></div>
     <div class="field full"><label>Relatório</label><textarea name="report">${safe(trip.report||'')}</textarea></div>
-  </div></div><div class="modal-foot"><button class="btn">Salvar alterações</button></div></form>`);
+  </div></div><div class="modal-foot"><button type="submit" class="btn">Salvar alterações</button></div></form>`);
   if(!x)return;
   const f=x.querySelector('#assignedTripEdit');
   f.onsubmit=e=>{
