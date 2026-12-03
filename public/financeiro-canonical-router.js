@@ -75,7 +75,7 @@ function requestCanonical(id){
 }
 const knownViews=new Set([...canonicalViews,'accounts','institutionalClients','erpProjects','documents','cashflow','budgets','trips','invoices','registers','users','financialAgent']);
 const fields={competencia:'#recebMonth,#cashEditMonth',ano:'#dreYear',busca:'#recebClientSearch input'};
-let restoring=false,initialRestored=false,restoringHash=null;
+let restoring=false,initialRestored=false,restoringHash=null,restoringButton=null,observedHash=location.hash;
 function readRoute(){const params=new URLSearchParams(location.hash.slice(1));return {module:params.get('modulo'),params}}
 function writeRoute(id,{replace=false}={}){
  if(restoring||!knownViews.has(id))return;
@@ -83,6 +83,7 @@ function writeRoute(id,{replace=false}={}){
  if(before.module===id)for(const key of Object.keys(fields))if(before.params.has(key))params.set(key,before.params.get(key));
  if(id==='invoices'&&before.params.has('solicitacao'))params.set('solicitacao',before.params.get('solicitacao'));
  const next='#'+params.toString();if(location.hash!==next)history[replace?'replaceState':'pushState'](history.state,'',next);
+ observedHash=location.hash;
 }
 function validField(key,value){return key==='competencia'?/^\d{4}-(0[1-9]|1[0-2])$/.test(value):key==='ano'?/^\d{4}$/.test(value):value.length<=160}
 function restoreFields(params){
@@ -92,12 +93,15 @@ function restoreFields(params){
  }
 }
 async function restoreRoute(){
- const hash=location.hash;if(restoring&&restoringHash===hash)return;
+ const hash=location.hash;observedHash=hash;if(restoring&&restoringHash===hash)return;
  const route=readRoute(),id=route.module;if(!knownViews.has(id)||!currentUser())return;
  ensureNav();const button=q(`.nav [data-view="${id}"]`);if(!button||button.hidden||button.disabled)return;
  restoring=true;restoringHash=hash;
  try{
-  if(canonicalViews.has(id)){setView(id);await renderCanonical(id)}else{button.click();await new Promise(resolve=>setTimeout(resolve,0))}
+  if(canonicalViews.has(id)){setView(id);await renderCanonical(id)}else{
+   restoringButton=button;try{button.click()}finally{restoringButton=null}
+   await new Promise(resolve=>setTimeout(resolve,0));
+  }
   if(currentView()===id&&location.hash===hash)restoreFields(route.params);
  }finally{if(restoringHash===hash){restoring=false;restoringHash=null}}
 }
@@ -105,6 +109,7 @@ document.addEventListener('click',ev=>{
  const btn=ev.target.closest?.('.nav [data-view]');if(!btn)return;
  const id=btn.dataset.view;if(!knownViews.has(id))return;
  if(['receivables','boletos'].includes(id)&&!canSeeReceivables()){ev.preventDefault();ev.stopImmediatePropagation();return}
+ if(restoring&&btn!==restoringButton){restoring=false;restoringHash=null}
  writeRoute(id);setView(id);
  if(!canonicalViews.has(id)){setTimeout(announce,0);return}
  ev.preventDefault();ev.stopImmediatePropagation();ensureNav();setActive(id);requestCanonical(id);
@@ -116,10 +121,13 @@ function fieldChanged(event){
  const id=currentView();if(!knownViews.has(id)||!validField(key,event.target.value))return;
  writeRoute(id,{replace:true});const route=readRoute();if(event.target.value)route.params.set(key,event.target.value);else route.params.delete(key);
  const next='#'+route.params.toString();if(location.hash!==next)history[key==='busca'?'replaceState':'pushState'](history.state,'',next);
+ observedHash=location.hash;
 }
 document.addEventListener('input',fieldChanged,true);document.addEventListener('change',fieldChanged,true);
 document.addEventListener('click',event=>{if(event.target.closest?.('#prevMonth,#nextMonth'))queueMicrotask(()=>{const field=q('#recebMonth');if(field)fieldChanged({type:'change',target:field})})});
-window.addEventListener('popstate',restoreRoute);window.addEventListener('hashchange',()=>{if(readRoute().module)restoreRoute()});
+// A history traversal can emit both events, even after a fast render has finished.
+function restoreFromHistory(){if(location.hash!==observedHash)restoreRoute()}
+window.addEventListener('popstate',restoreFromHistory);window.addEventListener('hashchange',restoreFromHistory);
 
 /* A shell (sidebar, #content, botão Sair) é responsabilidade exclusiva do
    app legado e precisa SEMPRE ser montada, inclusive no login. */

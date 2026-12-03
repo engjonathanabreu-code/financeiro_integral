@@ -29,6 +29,30 @@ const origin='https://financeiro-ui.test/';
   await page.locator('#last').focus();await page.keyboard.press('Tab');assert.equal(await page.locator('input').evaluate(el=>el===document.activeElement),true);
   await page.keyboard.press('Escape');assert.equal(await page.locator('#testDialog').count(),1,'cannot dismiss a pending import');
   await page.evaluate(()=>window.blockClose=false);await page.keyboard.press('Escape');assert.equal(await page.locator('#testDialog').count(),0);assert.equal(await page.locator('#trigger').evaluate(el=>el===document.activeElement),true);
+  // Mutations from an abandoned view must stop invoking its observer; disposal
+  // must also prevent navigation/body mutations from reactivating that callback.
+  await page.evaluate(()=>{
+   document.querySelector('#app').innerHTML='<h2 id="title">Recebimentos</h2><div id="content"><span>Inicial</span></div>';
+   window.lifecycleCalls=0;window.lifecycleActive=true;
+   window.IntegralFinanceRouter={current:()=>window.lifecycleActive};
+   window.disposeLifecycle=IntegralUI.observeReceivables(()=>window.lifecycleCalls++);
+  });
+  const lifecycleInitial=await page.evaluate(()=>window.lifecycleCalls);
+  await page.locator('#content').evaluate(el=>el.appendChild(document.createElement('b')));
+  await page.waitForFunction(previous=>window.lifecycleCalls>previous,lifecycleInitial);
+  await page.evaluate(()=>{window.lifecycleActive=false;document.dispatchEvent(new Event('integral:navigation'))});
+  const lifecycleInactive=await page.evaluate(()=>window.lifecycleCalls);
+  await page.locator('#content').evaluate(el=>el.appendChild(document.createElement('i')));
+  await page.evaluate(()=>new Promise(requestAnimationFrame));
+  assert.equal(await page.evaluate(()=>window.lifecycleCalls),lifecycleInactive,'abandoned view no longer observes its old content');
+  await page.evaluate(()=>{
+   window.disposeLifecycle();window.lifecycleActive=true;document.dispatchEvent(new Event('integral:navigation'));
+   const modal=document.createElement('div');modal.id='recebLifecycleTest';modal.className='modal-backdrop';modal.innerHTML='<section class="modal"><h3>Teste</h3></section>';document.body.append(modal);
+   document.querySelector('#content').appendChild(document.createElement('em'));
+  });
+  await page.evaluate(()=>new Promise(requestAnimationFrame));
+  assert.equal(await page.evaluate(()=>window.lifecycleCalls),lifecycleInactive,'disposed callback cannot be reactivated by navigation or a new modal');
+  await page.evaluate(()=>{document.querySelector('#recebLifecycleTest').remove();document.querySelector('#app').replaceChildren();delete window.IntegralFinanceRouter});
   await page.addScriptTag({path:path.join(root,'financeiro-lazy.js')});
   const first=await page.evaluate(async()=>Promise.allSettled([IntegralLazy.ensure('xlsx'),IntegralLazy.ensure('xlsx')]).then(rs=>rs.map(r=>r.status)));
   assert.deepEqual(first,['rejected','rejected']);assert.equal(requests.filter(x=>x.includes('xlsx.full')).length,1);

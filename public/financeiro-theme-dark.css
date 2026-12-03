@@ -5,9 +5,9 @@
 :root[data-theme="dark"]{
   --ds-primary:#5CC3B8;            /* verde do guia clareado para texto e ícones sobre fundo escuro */
   --ds-primary-hover:#7ED3CA;
-  --ds-primary-active:#3FA89D;
+  --ds-primary-active:#17665F;
   --ds-primary-fill:#1B7A72;       /* preenchimento de botões (texto branco com contraste AA) */
-  --ds-primary-fill-hover:#218A81;
+  --ds-primary-fill-hover:#1C7F77;
   --ds-on-primary:#FFFFFF;
   --ds-primary-soft:#16332F;
   --ds-primary-soft-2:#1D4540;
@@ -74,7 +74,7 @@
 [data-theme="dark"] input,[data-theme="dark"] select,[data-theme="dark"] textarea{background:var(--ds-surface-2)!important;color:var(--ds-text)!important;border-color:var(--ds-border)!important}
 [data-theme="dark"] input:hover,[data-theme="dark"] select:hover,[data-theme="dark"] textarea:hover{border-color:var(--ds-border-strong)!important}
 [data-theme="dark"] input:focus,[data-theme="dark"] select:focus,[data-theme="dark"] textarea:focus{border-color:var(--ds-primary)!important;box-shadow:var(--ds-focus)!important}
-[data-theme="dark"] input::placeholder,[data-theme="dark"] textarea::placeholder{color:#6F8488}
+[data-theme="dark"] input::placeholder,[data-theme="dark"] textarea::placeholder{color:var(--ds-muted)}
 [data-theme="dark"] input[type="date"]::-webkit-calendar-picker-indicator,[data-theme="dark"] input[type="month"]::-webkit-calendar-picker-indicator{filter:invert(.85)}
 [data-theme="dark"] option{background:var(--ds-surface);color:var(--ds-text)}
 [data-theme="dark"] .field label{color:var(--ds-text)}

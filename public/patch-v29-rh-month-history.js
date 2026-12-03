@@ -11,7 +11,7 @@ function decorate(){
   const activeBtn=months.querySelector('.hr17-month.active');
   const current=activeBtn?.dataset?.hrMonth||new Date().toISOString().slice(0,7);
   const wrap=document.createElement('div');wrap.className='toolbar';wrap.style.marginBottom='12px';
-  wrap.innerHTML=`<div class="left"><button type="button" class="btn ghost small" id="rhPrevMonth">← Mês anterior</button><input type="month" id="rhHistoryMonth" value="${current}"><button type="button" class="btn ghost small" id="rhNextMonth">Próximo mês →</button></div>`;
+  wrap.innerHTML=`<div class="left"><button type="button" class="btn ghost small" id="rhPrevMonth">← Mês anterior</button><input type="month" id="rhHistoryMonth" aria-label="Competência da folha" value="${current}"><button type="button" class="btn ghost small" id="rhNextMonth">Próximo mês →</button></div>`;
   panel.insertBefore(wrap,months);
   const input=wrap.querySelector('#rhHistoryMonth');
   const choose=m=>{const b=months.querySelector(`[data-hr-month="${m}"]`);if(b){b.click();return}try{selectedHrMonth=m;if(typeof renderHr==='function')renderHr()}catch(e){console.warn('RH histórico:',e)}};

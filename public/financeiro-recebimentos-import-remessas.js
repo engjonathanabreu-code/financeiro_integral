@@ -10,26 +10,12 @@ const uid=()=>crypto.randomUUID();
 function injectStyles(){
  if(document.getElementById('recebRemessaStyles'))return;
  const s=document.createElement('style');s.id='recebRemessaStyles';s.textContent=`
- #recebModal .receb-client-cards{display:block!important;margin-top:10px!important}
  .receb-remessa-section{margin:0 0 14px}.receb-remessa-section+.receb-remessa-section{padding-top:4px}
  .receb-remessa-title{display:flex;align-items:center;gap:10px;margin:0 2px 7px;padding:7px 10px;border-radius:9px;background:#f1f7f5;color:#234b44;font-size:12px;font-weight:800;letter-spacing:.04em;text-transform:uppercase}
  .receb-remessa-title small{font-size:11px;font-weight:600;color:#78908b;letter-spacing:0;text-transform:none}
  .receb-remessa-list{display:grid;grid-template-columns:1fr;gap:6px}
- #recebModal .receb-client-card{padding:9px 11px!important;border-radius:10px!important;display:grid!important;grid-template-columns:minmax(260px,1.35fr) minmax(390px,2fr) auto;align-items:center;gap:10px;min-height:0!important}
- #recebModal .receb-client-card-head{align-items:center!important;gap:8px!important}
- #recebModal .receb-client-card h4{font-size:14px!important;line-height:1.15!important}
- #recebModal .receb-client-code{font-size:11px!important;margin-top:2px!important}
- #recebModal .receb-client-current{margin:0!important;padding:0!important;border:0!important;display:grid!important;grid-template-columns:auto auto auto auto auto auto;gap:2px 7px!important;align-items:center;font-size:11px!important}
- #recebModal .receb-client-current span{color:#718681;white-space:nowrap}
- #recebModal .receb-client-current b{font-size:12px;white-space:nowrap}
- #recebModal .receb-card-actions{margin:0!important;display:flex!important;gap:5px!important}
- #recebModal .receb-card-actions .btn{padding:5px 9px!important;min-height:28px!important;font-size:11px!important;flex:none!important}
- #recebModal .receb-status{font-size:10px!important;padding:3px 7px!important}
  .receb-import-preview{margin-top:8px;padding:9px 11px;border:1px solid #d9e5e2;border-radius:9px;background:#f8fbfa;font-size:12px;line-height:1.45}
  .receb-import-preview b{color:#204c43}
- @media(max-width:1050px){#recebModal .receb-client-card{grid-template-columns:minmax(210px,1fr) minmax(320px,1.7fr) auto}#recebModal .receb-client-current{grid-template-columns:auto auto auto auto}.receb-client-current span:nth-of-type(3),.receb-client-current b:nth-of-type(3){display:none}}
- @media(max-width:780px){#recebModal .receb-client-card{grid-template-columns:1fr auto!important}#recebModal .receb-client-current{grid-column:1/-1;grid-template-columns:1fr auto 1fr auto 1fr auto!important;border-top:1px solid #edf2f0!important;padding-top:6px!important}#recebModal .receb-card-actions{grid-column:1/-1;justify-content:flex-end}.receb-client-current span:nth-of-type(3),.receb-client-current b:nth-of-type(3){display:block}}
- @media(max-width:540px){#recebModal .receb-client-card{display:block!important}#recebModal .receb-client-current{margin-top:7px!important;grid-template-columns:1fr auto!important}#recebModal .receb-card-actions{margin-top:7px!important;justify-content:stretch}#recebModal .receb-card-actions .btn{flex:1!important}}
  `;document.head.appendChild(s);
 }
 
@@ -53,7 +39,9 @@ async function parseWorkbook(file,municipalities){
  if(!/\.(xlsx|xls|xlsb|csv)$/i.test(file.name))throw Error('Selecione um arquivo CSV ou Excel.');
  await window.IntegralLazy?.ensure?.('xlsx');
  if(!window.XLSX)throw Error('O leitor de Excel está indisponível. Tente novamente.');
- const buffer=await file.arrayBuffer(),wb=XLSX.read(buffer,{type:'array',cellDates:false});
+ // CSV deve conservar texto: coerção automática troca datas BR, remove zeros
+ // de códigos e transforma moeda brasileira antes das validações locais.
+ const buffer=await file.arrayBuffer(),wb=XLSX.read(buffer,{type:'array',cellDates:false,raw:/\.csv$/i.test(file.name)});
  const options={date1904:Boolean(wb.Workbook?.WBProps?.date1904),parseExcel:(value,config)=>XLSX.SSF.parse_date_code(value,config)};
  const entries=[],unrecognized=[];
  for(const sheetName of wb.SheetNames){

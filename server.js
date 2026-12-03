@@ -40,6 +40,40 @@ async function withJsonBody(req,res,handler){
 async function aiAccount(req,res){return withJsonBody(req,res,aiAccountHandler)}
 async function aiReceipt(req,res){return withJsonBody(req,res,aiReceiptHandler)}
 async function aiReceivables(req,res){return withJsonBody(req,res,aiReceivablesHandler)}
+function withinRoot(base,file){
+ const relative=path.relative(base,file);
+ return relative!=='..'&&!relative.startsWith('..'+path.sep)&&!path.isAbsolute(relative);
+}
+function staticError(res,status){
+ res.writeHead(status,{'Content-Type':status===404?'text/html':'text/plain; charset=utf-8'});
+ res.end(status===404?'404':status===403?'Forbidden':'Bad Request');
+}
+function serveStatic(pathname,res){
+ let decoded;
+ try{decoded=decodeURIComponent(pathname)}catch{return staticError(res,400)}
+ if(decoded.includes('\0'))return staticError(res,400);
+ const file=path.resolve(root,'.'+path.sep+(decoded==='/'?'/index.html':decoded));
+ if(!withinRoot(root,file))return staticError(res,403);
+ fs.realpath(root,(rootError,realRoot)=>{
+  if(rootError)return staticError(res,['EACCES','EPERM'].includes(rootError.code)?403:404);
+  function readVerified(filename,fallback){
+   function failed(error){
+    if(fallback&&['ENOENT','ENOTDIR','EISDIR'].includes(error.code))return readVerified(path.join(root,'index.html'),false);
+    return staticError(res,['EACCES','EPERM'].includes(error.code)?403:404);
+   }
+   fs.realpath(filename,(resolveError,resolved)=>{
+    if(resolveError)return failed(resolveError);
+    if(!withinRoot(realRoot,resolved))return staticError(res,403);
+    fs.readFile(resolved,(readError,data)=>{
+     if(readError)return failed(readError);
+     res.writeHead(200,{'Content-Type':types[path.extname(filename)]||'application/octet-stream'});
+     res.end(data);
+    });
+   });
+  }
+  readVerified(file,true);
+ });
+}
 http.createServer((req,res)=>{
  const pathname=(req.url||'/').split('?')[0];
  if(pathname==='/api/ai-classify')return withJsonBody(req,res,aiClassifyHandler);
@@ -50,8 +84,5 @@ http.createServer((req,res)=>{
  if(pathname==='/api/integracao-financeiro-ia')return withJsonBody(req,res,integracaoFinanceiroIA);
  if(pathname==='/api/ai-receivables')return aiReceivables(req,res);
  if(pathname==='/api/ai-health')return withJsonBody(req,res,aiHealthHandler);
- const url=pathname==='/'?'/index.html':pathname;
- const file=path.join(root,url);
- if(!file.startsWith(root))return res.end();
- fs.readFile(file,(e,d)=>{if(e){fs.readFile(path.join(root,'index.html'),(e2,d2)=>{res.writeHead(e2?404:200,{'Content-Type':'text/html'});res.end(d2||'404')})}else{res.writeHead(200,{'Content-Type':types[path.extname(file)]||'application/octet-stream'});res.end(d)}})
+ return serveStatic(pathname,res);
 }).listen(process.env.PORT||3000,()=>console.log('Integral Financeiro em http://localhost:'+(process.env.PORT||3000)));
