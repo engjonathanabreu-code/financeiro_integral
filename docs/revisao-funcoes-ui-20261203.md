@@ -6,7 +6,7 @@ A PR [#37](https://github.com/engjonathanabreu-code/financeiro_integral/pull/37)
 
 Por autorização expressa, a exigência de aprovação manual da `main` foi removida. PR, CI obrigatório, branch atualizada e proteção contra bypass por administradores foram mantidos. Essa remoção é permanente até nova orientação do responsável; não foi tratada como a exceção temporária da PR #36.
 
-A revisão posterior está na branch `codex/revisao-funcoes-ui-20261203`, baseada nesse merge. Participaram três subagentes, o máximo simultâneo disponível, e o agente principal na integração e QA. Este segundo lote está preparado localmente; não foi publicado nem enviado ao GitHub.
+A revisão posterior está na branch `codex/revisao-funcoes-ui-20261203`, baseada nesse merge. Participaram três subagentes, o máximo simultâneo disponível, e o agente principal na integração e QA. O lote inicial de interface foi registrado em `cfeb1df`. O usuário autorizou depois corrigir também os três achados separados, descritos abaixo. Ambos os lotes permanecem locais; não foram publicados nem enviados ao GitHub.
 
 ## Inspeção
 
@@ -30,28 +30,36 @@ A folha `public/financeiro-ui-refinements.css` centraliza os refinamentos e é c
 
 ## Preservação de dados e contratos
 
-Nenhum arquivo em `supabase/`, `api/`, `lib/` ou `server.js` foi alterado. Não foram executadas migrations nem operações administrativas no Supabase. Foram comparadas por AST 281 expressões de chamada de transporte, gravação, sessão e métodos selecionados nos 30 scripts modificados; as chamadas e seus argumentos permaneceram iguais à base. Essa comparação complementa os testes; não prova por si só todos os comportamentos.
+No lote inicial de interface `cfeb1df`, nenhum arquivo em `supabase/`, `api/`, `lib/` ou `server.js` foi alterado. Foram comparadas por AST 281 expressões de chamada de transporte, gravação, sessão e métodos selecionados nos 30 scripts modificados; as chamadas e seus argumentos permaneceram iguais à base. Essa comparação complementa os testes; não prova por si só todos os comportamentos. A complementação autorizada altera os cálculos de leitura em `lib/financial-consultant.js`, os dois helpers públicos, a compatibilidade de classificações em `public/financeiro-dre.js` e a validação de caminhos em `server.js`. Não altera contratos de gravação, autenticação, permissões financeiras ou arquivos de `supabase/`.
+
+Não foram executadas migrations, operações administrativas no Supabase ou alterações dos registros existentes. A correção de datas modifica a interpretação na consulta, sem converter nem regravar timestamps históricos.
 
 Os testes de interação usam fixtures sintéticas e interceptação de rede. A conferência visual autenticada carregou os assets locais por um gateway com bloqueio de gravações e RPCs por padrão. Nenhum cadastro, pagamento, importação, exclusão ou ação financeira real foi confirmado. RPCs de leitura fora da lista permitida também foram bloqueadas, portanto essa conferência não equivale a testar integralmente todos os módulos contra serviços reais.
 
 ## Validação
 
-Os registros locais estão em `output/revisao-funcoes-ui-20261203/` e a evidência da publicação em `output/publicacao-csv-20261203.json`. São artefatos locais, fora do commit.
+Os registros locais estão em `output/revisao-funcoes-ui-20261203/`, os da complementação em `output/correcao-pendencias-relatorio-20261203/` e a evidência da publicação em `output/publicacao-csv-20261203.json`. São artefatos locais, fora do commit.
 
-- Suíte Node offline: 300 testes aprovados, incluindo cálculos, permissões, autenticação, importação e contratos existentes. Testes que exercitam SQL usam ambientes de teste locais; não executam SQL no Supabase do projeto.
-- Navegador: execução final das dez suítes padrão, cobrindo confirmações, importação, menu, ciclo de vida, fluxos integrados, helpers, apresentação dos módulos, dimensões/contraste, navegação e diálogos de sincronização.
+- Suíte Node offline: **318 testes aprovados, zero falhas**, incluindo os 300 anteriores e 18 regressões novas de projeções, datas, classificações e servidor. Cobertura existente de permissões, autenticação, importação e contratos preservada. Testes que exercitam SQL usam ambientes de teste locais; não executam SQL no Supabase do projeto.
+- Navegador: **13 suítes aprovadas**, cobrindo confirmações, importação, menu, ciclo de vida, fluxos integrados, helpers, apresentação dos módulos, dimensões/contraste, navegação, diálogos de sincronização, Planejamento, Consultor e classificação de pagamentos na DRE. A nova suíte `dre-payment-date` foi incluída no runner padrão, que passa a ter onze suítes; Planejamento e Consultor foram executados adicionalmente.
+- Datas e classificações: casos na virada de mês/ano, offsets equivalentes, datas civis, entrada inválida e execução em três fusos do processo. UI real da DRE em fixtures verificou preservação de classificação antiga, precedência de escolha nova, retorno ao automático, classificações de outras Contas/grupos intactas e nenhuma gravação ao renderizar/coletar. Ações explícitas persistem uma vez, somente na fixture.
+- Servidor: sete grupos com handler real capturado em VM e arquivos temporários reais, incluindo prefixos semelhantes, traversal codificado, symlinks, fallback, MIME, encoding/NUL, permissão, continuidade depois de erro e despacho das oito APIs. Nenhum serviço real foi chamado por esses testes.
 - Verificações: sintaxe e referências de assets, integridade dos leitores, ESLint, TypeScript e `git diff --check`.
 - Responsividade: fixtures em 390, 900, 1024 e 1440 px, temas claro/escuro; navegação em 1280 × 720. Botões principais medidos em 40 px no desktop e 44 px no mobile; contraste medido nos estados normal, hover, ativo e desabilitado.
 - Inspeção visual do app com sessão existente: desktop e mobile, cards de clientes, busca de projetos e abertura/fechamento de detalhe da DRE por teclado. Sem erros de console nas telas inspecionadas.
 
 A revisão não representa cobertura exaustiva de todas as combinações de permissões, todos os estados dos registros, Safari, dispositivos físicos, integrações bancárias, envio de mensagens ou operações financeiras de escrita. Esses limites são deliberados para preservar os dados.
 
-## Achados separados, sem alteração neste lote
+## Complementação autorizada: três achados
 
-1. `lib/financial-consultant.js`, função `scheduled()`: um lançamento de planejamento com `active: false` entra na projeção do consultor, enquanto a tela de Planejamento o exclui. Reproduzido com fixture sintética de R$ 120. Corrigir muda o resultado financeiro e exige uma tarefa específica.
-2. `financeiro-dre-shared.js` e `financeiro-planning-analysis.js`: datas históricas em timestamp UTC podem cair em meses diferentes ao extrair o dia diretamente ou converter para São Paulo. Exemplo sintético: `2026-12-01T01:00:00Z` corresponde a 01/12 no primeiro tratamento e 30/11 no segundo. Os formulários atuais gravam datas `YYYY-MM-DD`; não foi afirmado que novos lançamentos sofram esse caso. Padronizar isso altera o período de relatórios e ficou separado.
-3. `server.js`: a validação de caminho por `startsWith(root)` aceita um diretório irmão que compartilhe o prefixo, se o arquivo existir. Reproduzido sinteticamente. Exposição desse caminho em produção não foi verificada. Ajustar a política de arquivos do servidor ficou fora deste lote de interface/interação.
+1. **Previsões inativas:** `scheduled()` passa a excluir `active: false` das projeções, séries mensais e indicadores do consultor. Registros com `active: true` ou sem esse campo mantêm a regra existente; entradas, parcelas, centavos e bases separadas são preservados. O registro inativo continua no cadastro.
+2. **Data de pagamentos com fuso:** `paymentDate()` compartilhado converte apenas instantes de `paidAt` com fuso explícito para `America/Sao_Paulo`, usado por Caixa/DRE/consultor e Planejamento. Exemplo: `2026-12-01T01:00:00Z` pertence a 30/11 nas duas visões. Datas civis `YYYY-MM-DD` e timestamps sem fuso mantêm sua data civil; vencimento, emissão, competência e a função geral `dateKey()` não mudam. Valores inválidos não viram pagamentos válidos. Relatórios históricos podem redistribuir esses pagamentos entre dias/meses; os registros originais e os valores permanecem intactos. A leitura também preserva reclassificações manuais indexadas pela data antiga. Quando o vínculo único e compatível com extrato suprime a Conta derivada, a classificação explícita do extrato tem precedência; na sua ausência, a classificação da Conta continua disponível. Vínculos ambíguos ou divergentes não recebem essa compatibilidade. Abrir as telas não regrava classificações; voltar à classificação automática continua sendo uma ação explícita do usuário.
+3. **Contenção de arquivos:** o servidor passa a validar o caminho por segmentos, rejeitando acesso fora da pasta pública, inclusive diretórios irmãos com prefixo semelhante. Requisições malformadas são rejeitadas; assets válidos, rotas API e fallback da aplicação são preservados. Não se afirma que houve exploração ou exposição em produção.
+
+Os três ajustes foram implementados e validados localmente, com revisão cruzada. Não há pendência de código nos três achados deste relatório. Os limites de cobertura descritos acima continuam válidos; eles não representam defeitos confirmados nem uma promessa de testar todas as combinações reais.
 
 ## Publicação e rollback
 
-Este lote pode ser revisado e publicado por PR após autorização específica. O CI da branch remota ainda não existe, pois não houve push. O rollback das alterações de interface é a reversão do commit deste lote ou o retorno ao deployment da PR #37, sem operação de banco. A publicação do CSV tem como deployment anterior `dpl_2KZDNRR7gCSpVijxiBQnvsdWhnSW` e como deployment verificado `dpl_Cjd2VA9rpDyiM3aee9rj44gVb9PF`.
+Este lote pode ser revisado e publicado por PR após autorização específica. A revisão inicial e a complementação permanecem em commits locais; não há nova PR nem CI remoto, pois não houve push. A autorização mais recente foi aplicada às correções do relatório; não foi tratada como autorização específica para um novo deploy.
+
+O rollback pode reverter separadamente o commit da complementação ou o de interface; nenhum deles depende de migração. Reverter o cálculo volta à interpretação anterior dos mesmos registros. O retorno de produção pode usar o deployment verificado da PR #37. A publicação do CSV tem como deployment anterior `dpl_2KZDNRR7gCSpVijxiBQnvsdWhnSW` e como deployment verificado `dpl_Cjd2VA9rpDyiM3aee9rj44gVb9PF`.

@@ -355,7 +355,7 @@ function monthSource(m,kind='real'){
   return SEED_MONTHS.has(m)&&seedMonths(kind).has(m)?'planilha':'sistema';
 }
 
-function pusher(items){const d=ensure();return it=>{if(it.month<START_MONTH)return;const ov=d.dreOverrides[it.key]||d.dreOverrides[it.legacyKey];const line=ov&&LINE[ov]?ov:it.auto;items.push({...it,line,reclassified:line!==it.auto})}}
+function pusher(items){const d=ensure();return it=>{if(it.month<START_MONTH)return;const ov=d.dreOverrides[it.key]||d.dreOverrides[it.legacyKey];const line=it.movementLine||(ov&&LINE[ov]?ov:it.auto);items.push({...it,line,reclassified:line!==it.auto})}}
 
 /* Realizado: {key, month, line, label, value, origin, auto}. */
 function collectReal(){
@@ -366,7 +366,7 @@ function collectReal(){
     if(!['Entrada','Saída'].includes(r.direction))return;const v=Math.abs(+r.value||0);if(!v)return;
     /* Há ids repetidos em importações antigas; data+valor desambiguam a chave. */
     const auto=classify(r);const key=SHARED.dreMovementKey(r);
-    push({key,month:m,auto,label:r.description||'(sem descrição)',value:v,legacyKey:r._legacyDreKey,origin:`Fluxo de Caixa · ${r.source||'Manual'}`,date:r.date,kind:r.kind});
+    push({key,month:m,auto,label:r.description||'(sem descrição)',value:v,legacyKey:r._legacyDreKey,movementLine:SHARED.dreMovementLine(r,DB().dreOverrides),paymentOverrideKeys:r._reconciledPaymentDreKeys||(r._legacyPaymentDreKey?[key,r._legacyPaymentDreKey]:[]),origin:`Fluxo de Caixa · ${r.source||'Manual'}`,date:r.date,kind:r.kind});
   });
   return items;
 }
@@ -604,7 +604,7 @@ function drawComparison(c){
 
 function itemsTable(items){
   const opts=sel=>LINES.map(o=>`<option value="${o.id}" ${o.id===sel?'selected':''}>${E(o.label)}</option>`).join('');
-  return `<div class="table-wrap"><table class="table"><thead><tr><th>Mês</th><th>Descrição</th><th>Origem</th><th style="text-align:right">Valor</th><th>Linha da DRE</th></tr></thead><tbody>${items.map(x=>`<tr><td>${x.month.split('-').reverse().join('/')}</td><td><b>${E(x.label)}</b>${x.kind?`<small class="muted" style="display:block">${E(x.kind)}</small>`:''}${x.reclassified?'<small class="muted" style="display:block">Reclassificado manualmente</small>':''}</td><td><small>${E(x.origin)}</small></td><td style="text-align:right;white-space:nowrap">${M(x.value)}</td><td><select aria-label="Linha da DRE para ${E(x.label)}" data-dre-reclass="${E(x.key)}" data-dre-auto="${x.auto}">${opts(x.line)}</select></td></tr>`).join('')||'<tr><td colspan="5"><div class="empty">Sem lançamentos.</div></td></tr>'}</tbody></table></div>`;
+  return `<div class="table-wrap"><table class="table"><thead><tr><th>Mês</th><th>Descrição</th><th>Origem</th><th style="text-align:right">Valor</th><th>Linha da DRE</th></tr></thead><tbody>${items.map(x=>`<tr><td>${x.month.split('-').reverse().join('/')}</td><td><b>${E(x.label)}</b>${x.kind?`<small class="muted" style="display:block">${E(x.kind)}</small>`:''}${x.reclassified?'<small class="muted" style="display:block">Reclassificado manualmente</small>':''}</td><td><small>${E(x.origin)}</small></td><td style="text-align:right;white-space:nowrap">${M(x.value)}</td><td><select aria-label="Linha da DRE para ${E(x.label)}" data-dre-reclass="${E(x.key)}" data-dre-auto="${x.auto}"${x.paymentOverrideKeys?.length?` data-dre-payment-keys="${E(JSON.stringify(x.paymentOverrideKeys))}"`:''}>${opts(x.line)}</select></td></tr>`).join('')||'<tr><td colspan="5"><div class="empty">Sem lançamentos.</div></td></tr>'}</tbody></table></div>`;
 }
 
 function details(lineId,month,kind){
@@ -630,7 +630,7 @@ function details(lineId,month,kind){
   if(typeof v2modal==='function'){x=v2modal(head,html)}
   else{x=document.createElement('div');x.className='modal-backdrop';x.innerHTML=`<div class="modal"><div class="modal-head"><h3>${head}</h3><button type="button" class="btn ghost small" data-dre-close>Fechar</button></div>${html}</div>`;document.body.appendChild(x);x.querySelector('[data-dre-close]').onclick=()=>x.remove()}
   const m=x.querySelector('.modal');if(m)m.style.width='min(980px,96vw)';
-  qa('[data-dre-reclass]',x).forEach(s=>s.onchange=()=>{const d=ensure();if(s.value===s.dataset.dreAuto)delete d.dreOverrides[s.dataset.dreReclass];else d.dreOverrides[s.dataset.dreReclass]=s.value;persist();draw()});
+  qa('[data-dre-reclass]',x).forEach(s=>s.onchange=()=>{const d=ensure();if(s.value===s.dataset.dreAuto){delete d.dreOverrides[s.dataset.dreReclass];let keys=[];try{keys=JSON.parse(s.dataset.drePaymentKeys||'[]')}catch{}const account=/^account:[^|]+/.exec(keys[0]||'')?.[0];if(account&&(s.dataset.dreReclass.startsWith(account+'|')||s.dataset.dreReclass.startsWith('cash:')))for(const key of keys)if(typeof key==='string'&&key.startsWith(account+'|'))delete d.dreOverrides[key];}else d.dreOverrides[s.dataset.dreReclass]=s.value;persist();draw()});
 }
 
 async function exportXlsx(){
