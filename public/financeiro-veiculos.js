@@ -18,32 +18,99 @@ function dismiss(){q('#vehicleDialog')?.close();q('#vehicleDialog')?.remove()}
 function dialog(title,body,submit,options={}){
  dismiss();const d=document.createElement('dialog');d.id='vehicleDialog';d.className='vehicle-dialog';
  d.setAttribute('aria-labelledby','vehicleDialogTitle');
- d.innerHTML=`<form><h2 id="vehicleDialogTitle">${E(title)}</h2>${body}<div role="status" aria-live="polite" class="notice"></div><div class="actions"><button class="btn ghost" type="button" data-cancel>Cancelar</button>${submit?`<button class="btn" type="submit">${E(options.label||'Salvar registro')}</button>`:''}</div></form>`;
- document.body.append(d);d.showModal();const form=q('form',d),status=q('[role=status]',d),button=q('[type=submit]',d);let busy=false;
+ d.innerHTML=`<form><h2 id="vehicleDialogTitle">${E(title)}</h2>${body}<div data-submit-result role="status" aria-live="polite" class="notice"></div><div class="actions"><button class="btn ghost" type="button" data-cancel>Cancelar</button>${submit?`<button class="btn" type="submit">${E(options.label||'Salvar registro')}</button>`:''}</div></form>`;
+ document.body.append(d);d.showModal();const form=q('form',d),status=q('[data-submit-result]',d),button=q('[type=submit]',d);let busy=false;
  q('[data-cancel]',d).onclick=()=>{if(!busy)d.close()};
  d.addEventListener('cancel',e=>{if(busy)e.preventDefault()});d.addEventListener('close',()=>d.remove(),{once:true});
  if(submit)form.onsubmit=async e=>{e.preventDefault();if(busy)return;busy=true;button.disabled=true;q('[data-cancel]',d).disabled=true;status.textContent='Salvando…';try{await submit(form,status);d.close();if(currentView()==='vehicles')await render()}catch(err){status.className='notice danger';status.textContent=err.message}finally{busy=false;button.disabled=false;q('[data-cancel]',d).disabled=false}};
  return d;
 }
 const field=(name,label,type='text',extra='')=>`<label class="field"><span>${E(label)}</span><input name="${name}" type="${type}" ${extra}></label>`;
+const PHOTO_TYPES=['image/jpeg','image/png','image/webp'];
+const MiB=1024*1024, PHOTO_LIMIT=4*MiB, AI_PHOTO_LIMIT=3*MiB, SOURCE_PHOTO_LIMIT=20*MiB;
 async function photo(file){
- if(!file||!['image/jpeg','image/png','image/webp'].includes(file.type))throw Error('Selecione foto JPG, PNG ou WebP.');
- if(file.size>4*1024*1024)throw Error('Cada foto deve ter até 4 MB. Reduza o tamanho e tente novamente.');
+ if(!file?.size||!PHOTO_TYPES.includes(file.type))throw Error('Selecione foto JPG, PNG ou WebP.');
+ if(file.size>PHOTO_LIMIT)throw Error('Cada foto deve ter até 4 MB. Reduza o tamanho e tente novamente.');
  return window.IntegralTripDocuments.capture(file);
 }
-function photoFields(){return `<label class="vehicle-check full"><input name="conferencia" type="checkbox" required>Conferi a foto, a data/hora e a quilometragem informada.</label><label class="field full"><span>Foto original do painel (até 4 MB)</span><input name="foto" type="file" accept="image/jpeg,image/png,image/webp" capture="environment" required></label><div class="full"><button type="button" class="btn ghost" data-read>Extrair km com IA</button><small>A leitura é uma sugestão. Confira o painel e revise a quilometragem antes de salvar.</small><div data-ai role="status" aria-live="polite"></div></div>`}
-function bindExtraction(d,kmName){const button=q('[data-read]',d),output=q('[data-ai]',d);button.onclick=async()=>{button.disabled=true;output.textContent='Lendo foto…';try{const original=q('[name=foto]',d).files[0];if(original?.size>3*1024*1024)throw Error('Para IA, use uma foto de até 3 MB. O registro aceita original de até 4 MB e revisão manual.');const f=await photo(original);const response=await window.IntegralFileUploads.fetch('/api/ai-vehicle',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({image:f.dataUrl})});const data=await response.json();if(!response.ok||!data.ok)throw Error(data.details||'Leitura indisponível. Preencha manualmente.');output.textContent=data.odometer===null?'Quilometragem ilegível. Informe somente se conseguir confirmar na foto.':`Sugestão: ${num(data.odometer)} km. Revise o campo antes de salvar. ${data.notes||''}`;if(data.odometer!==null)q(`[name=${kmName}]`,d).value=data.odometer}catch(e){output.textContent=e.message}finally{button.disabled=false}}}
+async function reducePanelPhoto(file){
+ const url=URL.createObjectURL(file), image=new Image();
+ try{
+  await new Promise((resolve,reject)=>{image.onload=resolve;image.onerror=()=>reject(Error('Não foi possível abrir a foto. Escolha outra foto do painel.'));image.src=url});
+  const w=image.naturalWidth,h=image.naturalHeight;
+  if(!w||!h||w*h>64e6)throw Error('A resolução é muito alta. Tire outra foto com resolução menor.');
+  const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d');
+  if(!ctx)throw Error('Não foi possível ajustar a foto neste navegador.');
+  try{
+   for(const max of [3072,2400,1800]){
+    const scale=Math.min(1,max/Math.max(w,h));
+    canvas.width=Math.max(1,Math.round(w*scale));canvas.height=Math.max(1,Math.round(h*scale));
+    ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(image,0,0,canvas.width,canvas.height);
+    for(const quality of [.90,.82,.72]){
+     const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',quality));
+     if(blob?.type==='image/jpeg'&&blob.size>0&&blob.size<=AI_PHOTO_LIMIT){
+      return new File([blob],file.name.replace(/\.[^.]*$/,'')+'-compactada.jpg',{type:'image/jpeg',lastModified:file.lastModified});
+     }
+    }
+   }
+  }finally{canvas.width=canvas.height=1}
+  throw Error('Não foi possível reduzir a foto sem perder legibilidade. Tire outra foto nítida do painel.');
+ }finally{URL.revokeObjectURL(url)}
+}
+async function panelPhoto(file,limit=PHOTO_LIMIT){
+ if(!file?.size||!PHOTO_TYPES.includes(file.type))throw Error('Selecione uma foto do painel em JPG, PNG ou WebP.');
+ if(file.size>SOURCE_PHOTO_LIMIT)throw Error('Selecione uma foto de até 20 MB ou tire outra com resolução menor.');
+ return photo(file.size>limit?await reducePanelPhoto(file):file);
+}
+function panelFile(form){return form.elements.foto_camera.files[0]||form.elements.foto.files[0]}
+async function verifiedPanelPhoto(form){
+ const picked=panelFile(form), payload=await panelPhoto(picked);
+ if(picked!==panelFile(form)||!form.elements.conferencia.checked)throw Error('Confira a foto selecionada antes de salvar.');
+ return payload;
+}
+function photoFields(){
+ return `<fieldset class="field full" style="min-width:0"><legend>Foto do painel</legend><label class="field"><span>Tirar foto</span><input name="foto_camera" type="file" accept="image/jpeg,image/png,image/webp" capture="environment"></label><label class="field"><span>Escolher da galeria</span><input name="foto" type="file" accept="image/jpeg,image/png,image/webp"></label><div data-panel-photo role="status" aria-live="polite"></div><img data-panel-preview alt="Prévia da foto selecionada do painel" style="max-width:100%;max-height:160px;object-fit:contain" hidden></fieldset><div class="full"><button type="button" class="btn ghost" data-read>Extrair km com IA</button><small>A leitura é uma sugestão. Confira o painel e revise a quilometragem antes de salvar.</small><div data-ai role="status" aria-live="polite"></div></div><label class="vehicle-check full"><input name="conferencia" type="checkbox" required>Conferi a foto, a data/hora e a quilometragem informada.</label>`;
+}
+function bindExtraction(d,kmName){
+ const form=q('form',d),button=q('[data-read]',d),output=q('[data-ai]',d),status=q('[data-panel-photo]',d),preview=q('[data-panel-preview]',d),km=q(`[name=${kmName}]`,d);
+ let previewUrl;
+ function clearPreview(){if(previewUrl)URL.revokeObjectURL(previewUrl);previewUrl=undefined;preview.hidden=true;preview.removeAttribute('src')}
+ d.addEventListener('close',clearPreview,{once:true});
+ preview.addEventListener('error',clearPreview);
+ for(const i of [form.elements.foto,form.elements.foto_camera])i.onchange=()=>{
+  if(i.files[0]){(i===form.elements.foto?form.elements.foto_camera:form.elements.foto).value=''}
+  form.elements.conferencia.checked=false;output.textContent='';
+  const f=panelFile(form);
+  clearPreview();
+  if(f?.size&&f.size<=SOURCE_PHOTO_LIMIT&&PHOTO_TYPES.includes(f.type)){previewUrl=URL.createObjectURL(f);preview.src=previewUrl;preview.hidden=false}
+  status.textContent=!f?'':f.size>SOURCE_PHOTO_LIMIT?'A foto selecionada passa de 20 MB. Escolha outra.':f.size>PHOTO_LIMIT?'A foto será salva em uma cópia compactada, sem cortes. Confira se o número no painel está legível.':'Foto selecionada. O arquivo será salvo sem redução.';
+ };
+ button.onclick=async()=>{
+  const original=panelFile(form),before=km.value;
+  button.disabled=true;output.textContent='Lendo foto…';
+  try{
+   const f=await panelPhoto(original,AI_PHOTO_LIMIT);
+   if(original!==panelFile(form))return;
+   const response=await window.IntegralFileUploads.fetch('/api/ai-vehicle',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({image:f.dataUrl})});
+   const data=await response.json();
+   if(original!==panelFile(form))return;
+   if(!response.ok||!data.ok)throw Error(data.details||'Leitura indisponível. Preencha manualmente.');
+   output.textContent=data.odometer===null?'Quilometragem ilegível. Informe somente se conseguir confirmar na foto.':`Sugestão: ${num(data.odometer)} km. Revise o campo antes de salvar. ${data.notes||''}`;
+   if(data.odometer!==null&&km.value===before){km.value=data.odometer;form.elements.conferencia.checked=false}
+  }catch(e){if(original===panelFile(form))output.textContent=e.message}finally{button.disabled=false}
+ };
+}
 async function start(car){
  const stamp=version;try{const next=await rpc('painel');if(stamp!==version||currentView()!=='vehicles')return;state=next}catch(error){dialog('Não foi possível conferir a viagem',`<p class="notice warn">${E(error.message)}</p>`);return}
  car=state.veiculos.find(v=>v.id===car.id);if(!car)return;if(car.ocupado){dialog('Veículo em uso','<p class="notice warn">Este veículo já está em uso. Aguarde a devolução.</p>');return}
  const id=crypto.randomUUID();
  const approvals=(state.solicitacoes||[]).filter(a=>a.vehicleId===car.id&&!a.impedimento);
  if(!approvals.length){dialog('Retirada indisponível',`<p class="notice warn">A retirada do ${E(car.nome)} exige uma viagem aprovada para hoje (${day(state.hoje)}), com esse veículo escolhido.</p>${schedule()}<button class="btn" type="button" data-open-requests>Abrir Solicitações</button>`);q('[data-open-requests]').onclick=()=>{dismiss();q('.nav [data-view=invoices]')?.click()};return}
- const d=dialog(`Retirar ${car.nome}`,`<p class="muted">Responsável: ${E(currentUser()?.name||'Usuário autenticado')}. O banco registra sua identidade.</p><div class="form-grid"><label class="field full"><span>Solicitação de viagem aprovada</span><select name="solicitacao_id" required>${approvals.map(a=>`<option value="${E(a.id)}">${E(a.title)} • ${E(a.viagem.city)} • ${money(a.estimatedValue)}</option>`).join('')}</select></label>${field('retirada_em','Data e hora da retirada','datetime-local',`value="${localDate()}" required`)}${field('km_inicial','Quilometragem inicial','number',`min="${car.ultimo_km||0}" step="0.1" required`)}${field('destino','Destino','text','maxlength="300" minlength="2" required class="full"')}${photoFields()}<label class="vehicle-check full"><input name="tanque_inicial_cheio" type="checkbox">Tanque cheio na retirada (confirmado por mim)</label></div>`,async form=>{const f=new FormData(form);await rpc('retirar',{id,veiculo_id:car.id,solicitacao_id:f.get('solicitacao_id'),retirada_em:new Date(f.get('retirada_em')).toISOString(),km_inicial:f.get('km_inicial'),destino:f.get('destino'),tanque_inicial_cheio:f.has('tanque_inicial_cheio'),foto:await photo(form.elements.foto.files[0])})});const selected=q('[name=solicitacao_id]',d);const fillDestination=()=>{const a=approvals.find(x=>x.id===selected.value);q('[name=destino]',d).value=a?.viagem?.city||a?.destination||''};selected.onchange=fillDestination;fillDestination();bindExtraction(d,'km_inicial');
+ const d=dialog(`Retirar ${car.nome}`,`<p class="muted">Responsável: ${E(currentUser()?.name||'Usuário autenticado')}. O banco registra sua identidade.</p><div class="form-grid"><label class="field full"><span>Solicitação de viagem aprovada</span><select name="solicitacao_id" required>${approvals.map(a=>`<option value="${E(a.id)}">${E(a.title)} • ${E(a.viagem.city)} • ${money(a.estimatedValue)}</option>`).join('')}</select></label>${field('retirada_em','Data e hora da retirada','datetime-local',`value="${localDate()}" required`)}${field('km_inicial','Quilometragem inicial','number',`min="${car.ultimo_km||0}" step="0.1" required`)}${field('destino','Destino','text','maxlength="300" minlength="2" required class="full"')}${photoFields()}<label class="vehicle-check full"><input name="tanque_inicial_cheio" type="checkbox">Tanque cheio na retirada (confirmado por mim)</label></div>`,async form=>{const f=new FormData(form);await rpc('retirar',{id,veiculo_id:car.id,solicitacao_id:f.get('solicitacao_id'),retirada_em:new Date(f.get('retirada_em')).toISOString(),km_inicial:f.get('km_inicial'),destino:f.get('destino'),tanque_inicial_cheio:f.has('tanque_inicial_cheio'),foto:await verifiedPanelPhoto(form)})});const selected=q('[name=solicitacao_id]',d);const fillDestination=()=>{const a=approvals.find(x=>x.id===selected.value);q('[name=destino]',d).value=a?.viagem?.city||a?.destination||''};selected.onchange=fillDestination;fillDestination();bindExtraction(d,'km_inicial');
 }
 const day=v=>/^\d{4}-\d{2}-\d{2}$/.test(v||'')?v.split('-').reverse().join('/'):'data não informada';
 function schedule(){return `<div class="vehicle-history">${(state.solicitacoes||[]).map(a=>`<article class="card"><b>${E(a.title)}</b><p>${E(day(a.neededAt))} • ${E(state.veiculos.find(v=>v.id===a.vehicleId)?.nome||'Veículo ainda não escolhido')} • ${E(a.status)}</p><small>${E(a.impedimento||'Liberada para retirada hoje, se o veículo estiver disponível.')}</small>${!a.vehicleId?'<small>Complete o carro em Solicitações, nos detalhes do pedido.</small>':''}</article>`).join('')||'<p class="empty">Nenhuma solicitação de viagem encontrada para seu usuário.</p>'}</div>`}
-function finish(u){const d=dialog('Devolver veículo',`<p>Retirada em ${date(u.retirada_em)} • ${num(u.km_inicial)} km.</p><div class="form-grid">${field('devolucao_em','Data e hora da devolução','datetime-local',`value="${localDate()}" required`)}${field('km_final','Quilometragem final','number',`min="${u.km_inicial}" step="0.1" required`)}${photoFields()}<label class="vehicle-check full"><input name="ciclo_confirmado" type="checkbox">Confirmo tanque cheio na devolução e todos os abastecimentos do trajeto vinculados, com litros revisados. Só assim será calculado consumo.</label></div>`,async form=>{const f=new FormData(form);await rpc('devolver',{id:u.id,devolucao_em:new Date(f.get('devolucao_em')).toISOString(),km_final:f.get('km_final'),ciclo_confirmado:f.has('ciclo_confirmado'),foto:await photo(form.elements.foto.files[0])})});bindExtraction(d,'km_final')}
+function finish(u){const d=dialog('Devolver veículo',`<p>Retirada em ${date(u.retirada_em)} • ${num(u.km_inicial)} km.</p><div class="form-grid">${field('devolucao_em','Data e hora da devolução','datetime-local',`value="${localDate()}" required`)}${field('km_final','Quilometragem final','number',`min="${u.km_inicial}" step="0.1" required`)}${photoFields()}<label class="vehicle-check full"><input name="ciclo_confirmado" type="checkbox">Confirmo tanque cheio na devolução e todos os abastecimentos do trajeto vinculados, com litros revisados. Só assim será calculado consumo.</label></div>`,async form=>{const f=new FormData(form);await rpc('devolver',{id:u.id,devolucao_em:new Date(f.get('devolucao_em')).toISOString(),km_final:f.get('km_final'),ciclo_confirmado:f.has('ciclo_confirmado'),foto:await verifiedPanelPhoto(form)})});bindExtraction(d,'km_final')}
 function cancel(u){dialog('Cancelar retirada sem deslocamento','<p>Permitido por 15 minutos após o registro. Se o veículo circulou, registre a devolução para preservar a quilometragem.</p><label class="field"><span>Motivo do cancelamento</span><textarea name="motivo" minlength="10" maxlength="1000" required></textarea></label>',form=>rpc('cancelar',{id:u.id,motivo:new FormData(form).get('motivo')}),{label:'Confirmar cancelamento'})}
 function report(car){const id=crypto.randomUUID();dialog(`Relatar mau uso • ${car.nome}`,`<p class="notice">Seu relato e fotos serão vistos apenas por você e pelos administradores. É uma alegação, sujeita a apuração. A associação temporal ao uso anterior só ocorre após sua retirada e não prova responsabilidade.</p><label class="field"><span>Descreva o que observou</span><textarea name="descricao" minlength="10" maxlength="4000" required></textarea></label><label class="field"><span>Fotos da condição observada (1 a 3, até 4 MB cada)</span><input name="fotos" type="file" accept="image/jpeg,image/png,image/webp" multiple required></label>`,async form=>{const fs=[...form.elements.fotos.files];if(fs.length<1||fs.length>3)throw Error('Anexe de 1 a 3 fotos.');await rpc('relatar',{id,veiculo_id:car.id,descricao:new FormData(form).get('descricao'),fotos:await Promise.all(fs.map(photo))})})}
 function link(u){
