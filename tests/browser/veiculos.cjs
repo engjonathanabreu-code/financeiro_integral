@@ -27,13 +27,13 @@ const body=Buffer.from(foto.dataUrl.split(',')[1],'base64');let checks=0;
   for(const f of ['financeiro-trip-documents.js','financeiro-canonical-router.js','financeiro-finance-sector-access.js','financeiro-navigation.js','financeiro-veiculos-metrics.js','financeiro-veiculos.js'])await page.addScriptTag({path:path.join(root,'public',f)});
   await page.evaluate(()=>{window.IntegralFileUploads={fetch:async()=>({ok:false,json:async()=>({details:'IA sintética indisponível. Preencha manualmente.'})})}});
   const large=width===390?Buffer.from(await page.evaluate(async()=>{
-   const canvas=document.createElement('canvas');canvas.width=canvas.height=1550;
-   const ctx=canvas.getContext('2d'), pixels=ctx.createImageData(1550,1550);
-   let seed=1234567;for(let k=0;k<pixels.data.length;k+=4){seed=(Math.imul(seed,1664525)+1013904223)>>>0;pixels.data[k]=seed>>>24;pixels.data[k+1]=seed>>>16;pixels.data[k+2]=seed>>>8;pixels.data[k+3]=255}
-   ctx.putImageData(pixels,0,0);const blob=await new Promise(done=>canvas.toBlob(done,'image/png'));
+   const canvas=document.createElement('canvas');canvas.width=canvas.height=1800;
+   const ctx=canvas.getContext('2d'), pixels=ctx.createImageData(1800,1800);
+   let seed=1234567;for(let k=0;k<pixels.data.length;k+=4){seed=(Math.imul(seed,1664525)+1013904223)>>>0;pixels.data[k]=seed>>>24;pixels.data[k+1]=(seed>>>16)&255;pixels.data[k+2]=(seed>>>8)&255;pixels.data[k+3]=255}
+   ctx.putImageData(pixels,0,0);ctx.fillStyle='#fff';ctx.fillRect(460,710,880,380);ctx.fillStyle='#000';ctx.font='bold 150px monospace';ctx.fillText('137859',625,950);const blob=await new Promise(done=>canvas.toBlob(done,'image/png'));
    return await new Promise(done=>{const reader=new FileReader();reader.onload=()=>done(reader.result.split(',')[1]);reader.readAsDataURL(blob)});
   }),'base64'):null;
-  if(large)assert.ok(large.length>4*1024*1024);
+  if(large)assert.ok(large.length>4*1024*1024&&large.length<20*1024*1024, 'fixture acima de 4 MiB e aceita na entrada: '+large.length);
   async function navigate(target){
     const button=page.locator('[data-view='+target+']');
     const drawer=page.locator('.fin-drawer-toggle');
@@ -62,7 +62,7 @@ const body=Buffer.from(foto.dataUrl.split(',')[1],'base64');let checks=0;
    assert.ok(await page.evaluate(()=>window.aiPhotoLength<=3*1024*1024));
    await page.locator('[name=conferencia]').check();checks+=5;
   }
-  await page.evaluate(()=>window.fixtureFail=true);await page.locator('#vehicleDialog [type=submit]').click();await page.getByText('Falha sintética de upload/transação').waitFor();assert.equal((await rpc(db,'painel')).usos.length,0);checks++;await page.evaluate(()=>window.fixtureFail=false);
+  await page.evaluate(()=>{window.fixtureFail=true;const sb=window.fixtureSB,original=sb.rpc;sb.rpc=async (...args)=>{if(args[1]?.p_acao==='retirar')await new Promise(r=>setTimeout(r,650));return original(...args)}});await page.locator('#vehicleDialog [type=submit]').click();await page.locator('#vehicleDialog .form-grid[inert]').waitFor({state:'attached'});await page.getByText('Falha sintética de upload/transação').waitFor();assert.equal(await page.locator('#vehicleDialog .form-grid[inert]').count(),0);assert.equal((await rpc(db,'painel')).usos.length,0);checks++;await page.evaluate(()=>window.fixtureFail=false);
   await page.locator('#vehicleDialog [type=submit]').click();await page.locator('[data-finish]').first().waitFor();assert.equal((await rpc(db,'painel')).usos.length,1);checks++;
   if(large){
    const ref=(await rpc(db,'painel')).arquivos.find(x=>x.etapa==='retirada');
