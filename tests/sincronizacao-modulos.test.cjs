@@ -414,3 +414,31 @@ test('migrar módulo legado ainda não existente preserva IDs repetidos e multip
  await client(world,{uid:'a',admin:true,local:{trips:[x,x]},store});
  assert.deepEqual(world.server.trips,[x,x,y]);
 });
+
+test('navegador que se declara offline por engano: a alteração é enviada mesmo assim',async()=>{
+ const world=shared(base());
+ const a=await client(world,{uid:'a'});
+ a.context.navigator.onLine=false;                      // falso negativo: a rede funciona
+ a.context.db.trips[0].city='A-editado';
+ assert.equal(await a.api.push(),true);
+ assert.equal(world.server.trips[0].city,'A-editado');
+ assert.equal(a.api.status(),'salvo');
+});
+
+test('sem conexão de fato: a alteração fica pendente neste navegador e é enviada ao reconectar',async()=>{
+ const world=shared(base());
+ const a=await client(world,{uid:'a'});
+ const rpc=a.context.IntegralERP.sb.rpc;
+ a.context.navigator.onLine=false;
+ a.context.IntegralERP.sb.rpc=async name=>name==='financeiro_salvar_modulo_com_recibo'
+  ?{data:null,error:{message:'Failed to fetch'}}:rpc(name);
+ a.context.db.trips[0].city='A-editado';
+ assert.equal(await a.api.push(),false);
+ assert.equal(a.api.status(),'pendente');
+ assert.equal(world.server.trips[0].city,'A','nada foi gravado');
+ assert.equal(drafts(a.store).some(d=>d.chave==='trips'&&d.local[0].city==='A-editado'),true,'rascunho preservado');
+ a.context.navigator.onLine=true;a.context.IntegralERP.sb.rpc=rpc;
+ assert.equal(await a.api.push(),true);
+ assert.equal(world.server.trips[0].city,'A-editado');
+ assert.equal(world.table.rev('trips'),2,'uma única gravação, sem duplicar a operação');
+});
