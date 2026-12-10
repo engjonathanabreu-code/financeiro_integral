@@ -733,7 +733,8 @@ function pushChanged(allowDuringClose=false){
         keepDraft(k,local);
         const ctx=[];
         if(!operation){
-          if(typeof navigator!=='undefined'&&navigator.onLine===false)throw Object.assign(Error('Sem conexão'),{code:'FIN_OFFLINE'});
+          // navigator.onLine é só um palpite do navegador e pode dizer "offline" com a rede funcionando.
+          // Quem decide é a própria requisição: se falhar, a alteração segue pendente e é reenviada.
           await externalizeFiles(k,d[k],sameSession);
           if(!sameSession())break;
           localJson=json(d[k]);local=JSON.parse(localJson);value=local;
